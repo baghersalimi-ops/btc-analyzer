@@ -68,6 +68,16 @@ def as_float(value: Any) -> float | None:
     return None
 
 
+def as_signed_float(value: Any) -> float | None:
+    try:
+        number = float(value)
+        if math.isfinite(number):
+            return number
+    except (TypeError, ValueError):
+        pass
+    return None
+
+
 def normalize_record(venue: str, market_type: str, symbol: str,
                      last: Any, quote_volume: Any, change_pct: Any,
                      status: str = "UNKNOWN", quote: str | None = None) -> dict:
@@ -85,12 +95,11 @@ def normalize_record(venue: str, market_type: str, symbol: str,
 
 
 def _percent(value: Any) -> float | None:
-    number = as_float(value)
-    return number
+    return as_signed_float(value)
 
 
 def _fraction_to_percent(value: Any) -> float | None:
-    number = as_float(value)
+    number = as_signed_float(value)
     return None if number is None else number * 100.0
 
 
@@ -114,7 +123,7 @@ def bitpin_scan() -> list[dict]:
             continue
         symbol = str(symbol).upper()
         ticker = ticker_by_symbol.get(symbol, {})
-        status_raw = first_value(market, ("status", "state", "is_active", "active"))
+        status_raw = first_value(market, ("status", "state", "is_active", "active", "tradable"))
         status = str(status_raw if status_raw is not None else "UNKNOWN").upper()
 
         quote = first_value(market, ("quote", "quote_currency", "currency2", "quote_asset"))
@@ -122,14 +131,13 @@ def bitpin_scan() -> list[dict]:
             quote = symbol.rsplit("_", 1)[-1]
         base = first_value(market, ("base", "base_currency", "currency1", "base_asset"))
 
-        last = first_value(ticker, ("last", "last_price", "price", "close"))
+        last = first_value(ticker, ("last", "last_price", "price", "close")) or first_value(market, ("last", "last_price", "price"))
         qvol = first_value(ticker, (
             "quote_volume", "quoteVolume", "quote_volume_24h", "quoteVolume24h",
             "turnover", "turnover24h", "volume_quote",
         ))
         change = first_value(ticker, (
-            "change_24h_pct", "priceChangePercent", "change_percent",
-            "daily_change", "change",
+            "change_24h_pct", "priceChangePercent", "change_percent", "percentage",
         ))
         # Only accept clearly active/trading markets. Unknown state is retained
         # but flagged, not silently treated as tradable.
@@ -252,6 +260,10 @@ def build_report(limit: int = 10) -> dict:
             sources[name] = {"status": "ERROR", "error": f"{type(exc).__name__}: {exc}"}
 
     ranked, unranked = rank_records(all_records, limit=limit)
+    unranked_summary = {}
+    for row in unranked:
+        key = "{}|{}|{}".format(row["venue"], row["market_type"], row.get("quote") or "UNKNOWN")
+        unranked_summary[key] = unranked_summary.get(key, 0) + 1
     return {
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "mode": "READ_ONLY_MARKET_DISCOVERY_NO_TRADE_SIGNALS",
@@ -261,7 +273,7 @@ def build_report(limit: int = 10) -> dict:
         ),
         "sources": sources,
         "ranked_watchlist": ranked,
-        "unranked_missing_quote_volume": unranked,
+        "unranked_missing_quote_volume": {"counts_by_market": unranked_summary, "sample": unranked[:10]},
         "counts": {
             "ranked": len(ranked),
             "unranked_missing_quote_volume": len(unranked),
