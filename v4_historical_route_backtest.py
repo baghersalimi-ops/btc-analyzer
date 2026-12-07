@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
@@ -51,6 +53,7 @@ def main():
                         help="Maximum 5m bars per trade; default 288 (24 hours)")
     parser.add_argument("--output", default="v4_historical_trades.csv")
     parser.add_argument("--report", default="v4_historical_report.json")
+    parser.add_argument("--snapshot-dir", default="v4_historical_snapshot")
     args = parser.parse_args()
     if args.days < 1:
         raise SystemExit("--days must be >= 1")
@@ -65,6 +68,15 @@ def main():
         print(f"FETCH {tf}", flush=True)
         raw = fetch_history(tf, start_ts - 500 * seconds, end_ts)
         frames[tf] = normalize_history(raw)
+
+    snapshot_dir = Path(args.snapshot_dir)
+    snapshot_dir.mkdir(parents=True, exist_ok=True)
+    snapshot_files, snapshot_hashes = {}, {}
+    for tf, frame in frames.items():
+        snapshot_path = snapshot_dir / f"BTC_IRT_{tf}.csv"
+        frame.to_csv(snapshot_path, index=False)
+        snapshot_files[tf] = str(snapshot_path)
+        snapshot_hashes[tf] = hashlib.sha256(snapshot_path.read_bytes()).hexdigest()
 
     base = frames["5m"]
     cache = {tf: {"timestamp": None, "result": None} for tf in ("15m", "1h")}
@@ -150,6 +162,8 @@ def main():
 
     report = build_report(trades, metadata={
         "buy_hold_benchmark": buy_hold_benchmark,
+        "snapshot_files": snapshot_files,
+        "snapshot_sha256": snapshot_hashes,
         "symbol": "BTC_IRT", "venue": "BITPIN",
         "start_utc": start_dt.isoformat(), "end_utc": end_dt.isoformat(),
         "days": args.days, "base_timeframe": "5m",
