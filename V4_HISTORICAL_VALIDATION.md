@@ -98,3 +98,6 @@ The research runner was tightened before accepting any performance result:
 - Data-quality gaps and skipped next-candle entries must be reviewed before performance metrics are interpreted.
 
 These controls were added after code review. The first historical run started before these corrections and must be treated as diagnostic only; the corrected run is the one eligible for review.
+
+
+The route report also includes an independent BTC/IRT buy-and-hold benchmark over the same evaluation window (first evaluation candle close to last evaluation candle close), including return and maximum drawdown. This is a market-context benchmark in percentage terms; it is not directly interchangeable with per-trade R metrics. Route reports also separate entry-filled counts and outcome categories such as stop, TP1/BE, TP2, time exit, data gap and invalid next-open fill.
