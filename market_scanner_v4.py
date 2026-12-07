@@ -248,6 +248,9 @@ def okx_swap_scan() -> list[dict]:
         symbol = str(market.get("instId", "")).upper()
         if market.get("state") != "live" or not symbol.endswith("-USDT-SWAP"):
             continue
+        # Keep the crypto scanner from mixing tokenized equities/commodities.
+        if str(market.get("instCategory", "")) != "1":
+            continue
         ticker = ticker_by_symbol.get(symbol, {})
         last = as_float(ticker.get("last"))
         base_volume = as_float(ticker.get("volCcy24h"))
