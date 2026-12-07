@@ -54,7 +54,7 @@ jobs:
         run: |
           python -m unittest -v \
             test_v4_historical_validation.py \
-            test_v4_historical_route_engine.py \\
+            test_v4_historical_route_engine.py  \
             test_v4_bitpin_history.py
 
       - name: Run BTC/IRT historical route evaluation
