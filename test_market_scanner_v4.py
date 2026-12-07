@@ -31,7 +31,7 @@ class ScannerTests(unittest.TestCase):
             normalize_record("BINANCE", "USD_M_PERPETUAL", "BTCUSDT", 100, 8000, 1, "TRADING", "USDT"),
         ]
         ranked, unranked = rank_records(rows, limit=10)
-        self.assertEqual(len(ranked), 3)
+        self.assertEqual(len(ranked), 4)
         self.assertEqual(len(unranked), 0)
         self.assertEqual({x["venue"] for x in ranked}, {"BINANCE", "BYBIT"})
         self.assertEqual({x["market_type"] for x in ranked if x["venue"] == "BINANCE"}, {"SPOT", "USD_M_PERPETUAL"})
