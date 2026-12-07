@@ -42,7 +42,7 @@ class HistoricalRouteEngineTests(unittest.TestCase):
 
     def test_tp2_after_tp1(self):
         result = simulate_long_trade(
-            PLAN, candle(0, hi=115, lo=95), pd.DataFrame([
+            PLAN, candle(0, hi=115, lo=101), pd.DataFrame([
                 candle(300, op=111, hi=121, lo=105, cl=120)
             ]), cost_model=CostModel(0, 0),
         )
