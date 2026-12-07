@@ -187,6 +187,8 @@ def analyze_symbol_candles(
         "short_research_candidate": short_candidate,
         "entry_state": entry_state,
         "pullback_entry": pullback_entry,
+        "retest_trade_plan": retest_plan,
+        "pullback_trade_plan": pullback_plan,
         "route_decision": route_decision,
         "trade_plan": plan,
         "final_route": final_route,
