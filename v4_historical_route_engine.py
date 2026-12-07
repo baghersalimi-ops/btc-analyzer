@@ -129,6 +129,14 @@ def simulate_long_trade(
         }
 
     risk = entry_fill - stop
+    if (tp1 - entry_fill) / risk < 1.0:
+        return {
+            "outcome": "GAP_INVALID",
+            "outcome_timestamp": int(entry_candle["timestamp"]),
+            "realized_r": None,
+            "entry_fill": entry_fill,
+            "reason": "ACTUAL FILL REDUCES TP1 BELOW 1R",
+        }
     bars = pd.concat(
         [pd.DataFrame([entry_candle]), future_candles], ignore_index=True
     ).drop_duplicates("timestamp", keep="first").sort_values("timestamp")
@@ -145,8 +153,16 @@ def simulate_long_trade(
     def sell_fill(reference: float) -> float:
         return reference * (1.0 - slip)
 
+    bars_processed = 0
+    previous_ts = None
     for _, row in bars.iterrows():
         ts = int(row["timestamp"])
+        if previous_ts is not None and ts - previous_ts != 300:
+            outcome = "DATA_GAP"
+            outcome_ts = None
+            break
+        previous_ts = ts
+        bars_processed += 1
         op, hi, lo, cl = (float(row[k]) for k in ("open", "high", "low", "close"))
 
         if not tp1_hit:
@@ -213,7 +229,7 @@ def simulate_long_trade(
                 "entry_fill": entry_fill,
                 "gross_r": None,
                 "cost_r": None,
-                "bars_held": len(bars),
+                "bars_held": bars_processed,
             }
 
     gross_r = pnl / risk
