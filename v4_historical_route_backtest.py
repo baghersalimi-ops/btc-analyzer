@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Read-only BTC/IRT historical evaluation of V3.14 long routes."""
+from __future__ import annotations
+
+import argparse
+import json
+from datetime import datetime, timedelta, timezone
+
+import pandas as pd
+
+import btc_analyzer as analyzer
+from backtest_v314 import fetch_history, TIMEFRAMES
+from v4_historical_validation import normalize_history
+from v4_historical_route_engine import (
+    CostModel, build_report, generate_route_candidates,
+    simulate_long_trade, valid_long_plan,
+)
+
+
+def analyze_at(decision_ts, frames, cache):
+    results = {}
+    for tf in ("5m", "15m", "1h"):
+        frame = frames[tf]
+        duration = TIMEFRAMES[tf]
+        cutoff = decision_ts - duration
+        end = frame["timestamp"].searchsorted(cutoff, side="right")
+        sample = frame.iloc[max(0, end - 500):end].copy()
+        if len(sample) < 220:
+            return None
+        latest_ts = int(sample["timestamp"].iloc[-1])
+        if tf == "5m" or cache[tf]["timestamp"] != latest_ts:
+            sample["datetime"] = pd.to_datetime(sample["timestamp"], unit="s", utc=True)
+            enriched = analyzer.calculate_indicators(sample)
+            result = analyzer.analyze_timeframe(enriched, tf)
+            if tf != "5m":
+                cache[tf] = {"timestamp": latest_ts, "result": result}
+        else:
+            result = cache[tf]["result"]
+        results[tf] = result
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--days", type=int, default=60)
+    parser.add_argument("--fee-bps", type=float, default=10.0,
+                        help="Fee per side in basis points; default 10 bps")
+    parser.add_argument("--slippage-bps", type=float, default=5.0,
+                        help="Adverse slippage per side in basis points; default 5 bps")
+    parser.add_argument("--max-holding-bars", type=int, default=288,
+                        help="Maximum 5m bars per trade; default 288 (24 hours)")
+    parser.add_argument("--output", default="v4_historical_trades.csv")
+    parser.add_argument("--report", default="v4_historical_report.json")
+    args = parser.parse_args()
+    if args.days < 1:
+        raise SystemExit("--days must be >= 1")
+    costs = CostModel(args.fee_bps, args.slippage_bps)
+    costs.validate()
+
+    end_dt = datetime.now(timezone.utc)
+    start_dt = end_dt - timedelta(days=args.days)
+    start_ts, end_ts = int(start_dt.timestamp()), int(end_dt.timestamp())
+    frames = {}
+    for tf, seconds in TIMEFRAMES.items():
+        print(f"FETCH {tf}", flush=True)
+        raw = fetch_history(tf, start_ts - 500 * seconds, end_ts)
+        frames[tf] = normalize_history(raw)
+
+    base = frames["5m"]
+    cache = {tf: {"timestamp": None, "result": None} for tf in ("15m", "1h")}
+    active_until = {route: None for route in ("BREAKOUT", "RETEST", "PULLBACK")}
+    trades, rejected = [], {}
+    for i, row in base.iterrows():
+        decision_ts = int(row["timestamp"]) + TIMEFRAMES["5m"]
+        if decision_ts < start_ts or decision_ts > end_ts:
+            continue
+        results = analyze_at(decision_ts, frames, cache)
+        if results is None:
+            continue
+        candidates = generate_route_candidates(results, analyzer)
+        for route, plan in candidates.items():
+            if active_until[route] is not None and decision_ts <= active_until[route]:
+                continue
+            ok, reason = valid_long_plan(plan)
+            if not ok:
+                rejected[route + ":" + reason] = rejected.get(route + ":" + reason, 0) + 1
+                continue
+            next_index = base["timestamp"].searchsorted(decision_ts, side="left")
+            if next_index >= len(base):
+                continue
+            entry_row = base.iloc[next_index].to_dict()
+            future = base.iloc[next_index + 1:next_index + args.max_holding_bars]
+            result = simulate_long_trade(
+                plan, entry_row, future, cost_model=costs,
+                max_holding_bars=args.max_holding_bars,
+            )
+            trade = {
+                "route": route,
+                "signal_timestamp": decision_ts,
+                "signal_time_utc": datetime.fromtimestamp(decision_ts, timezone.utc).isoformat(),
+                "entry_timestamp": int(entry_row["timestamp"]),
+                "planned_entry": float(plan["entry"]),
+                "planned_stop": float(plan["stop_loss"]),
+                "planned_tp1": float(plan["tp1"]),
+                "planned_tp2": float(plan["tp2"]),
+                **result,
+            }
+            trades.append(trade)
+            active_until[route] = (
+                result["outcome_timestamp"]
+                if result["outcome_timestamp"] is not None else end_ts
+            )
+        if i and i % 2000 == 0:
+            print(f"PROGRESS {i}/{len(base)} trades={len(trades)}", flush=True)
+
+    report = build_report(trades, metadata={
+        "symbol": "BTC_IRT", "venue": "BITPIN",
+        "start_utc": start_dt.isoformat(), "end_utc": end_dt.isoformat(),
+        "days": args.days, "base_timeframe": "5m",
+        "higher_timeframes": ["15m", "1h"],
+        "timestamp_kind": "open",
+        "entry": "next 5m candle open plus adverse slippage",
+        "trade_management": "50% TP1, remaining 50% to TP2 or breakeven",
+        "same_bar_policy": "stop-first before TP1; breakeven-first after TP1",
+        "fee_bps_per_side": args.fee_bps,
+        "slippage_bps_per_side": args.slippage_bps,
+        "max_holding_bars": args.max_holding_bars,
+        "route_overlap": "independent route cooldowns; routes may overlap each other",
+        "short_enabled": False,
+        "execution_enabled": False,
+        "position_sizing_performed": False,
+        "rejected": rejected,
+    })
+    pd.DataFrame(trades).to_csv(args.output, index=False)
+    with open(args.report, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, ensure_ascii=False, indent=2, allow_nan=False)
+    print(json.dumps(report["routes"], ensure_ascii=False, indent=2, allow_nan=False))
+    print(f"TRADES_CSV={args.output}")
+    print(f"REPORT_JSON={args.report}")
+
+
+if __name__ == "__main__":
+    main()
