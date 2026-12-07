@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only BTC/IRT historical evaluation of V3.14 long routes."""
+"""Read-only multi-source historical evaluation of V3.14 long routes."""
 from __future__ import annotations
 
 import argparse
@@ -13,6 +13,7 @@ import pandas as pd
 import btc_analyzer as analyzer
 from backtest_v314 import TIMEFRAMES
 from v4_bitpin_history import fetch_bitpin_history
+from v4_binance_history import fetch_binance_spot_history
 from v4_historical_validation import normalize_history
 from v4_historical_route_engine import (
     CostModel, build_report, generate_route_candidates,
@@ -46,6 +47,10 @@ def analyze_at(decision_ts, frames, cache):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--days", type=int, default=60)
+    parser.add_argument("--venue", choices=("BINANCE_SPOT", "BITPIN"), default="BINANCE_SPOT",
+                        help="Market-data venue; default Binance Spot")
+    parser.add_argument("--symbol", default=None,
+                        help="Market symbol; defaults to BTCUSDT for Binance or BTC_IRT for Bitpin")
     parser.add_argument("--fee-bps", type=float, default=10.0,
                         help="Fee per side in basis points; default 10 bps")
     parser.add_argument("--slippage-bps", type=float, default=5.0,
@@ -64,21 +69,29 @@ def main():
     end_dt = datetime.now(timezone.utc)
     start_dt = end_dt - timedelta(days=args.days)
     start_ts, end_ts = int(start_dt.timestamp()), int(end_dt.timestamp())
+    venue = args.venue.upper()
+    symbol = args.symbol or ("BTCUSDT" if venue == "BINANCE_SPOT" else "BTC_IRT")
+    analyzer.SYMBOL = symbol
     frames = {}
     fetch_audit = {}
     for tf, seconds in TIMEFRAMES.items():
-        print(f"FETCH {tf}", flush=True)
-        raw, fetch_audit[tf] = fetch_bitpin_history(
-            tf, start_ts - 500 * seconds, end_ts,
-            symbol=analyzer.SYMBOL,
-        )
+        print(f"FETCH {venue} {symbol} {tf}", flush=True)
+        history_start_ts = start_ts - 500 * seconds
+        if venue == "BINANCE_SPOT":
+            raw, fetch_audit[tf] = fetch_binance_spot_history(
+                tf, history_start_ts, end_ts, symbol=symbol,
+            )
+        else:
+            raw, fetch_audit[tf] = fetch_bitpin_history(
+                tf, history_start_ts, end_ts, symbol=symbol,
+            )
         frames[tf] = normalize_history(raw)
 
     snapshot_dir = Path(args.snapshot_dir)
     snapshot_dir.mkdir(parents=True, exist_ok=True)
     snapshot_files, snapshot_hashes = {}, {}
     for tf, frame in frames.items():
-        snapshot_path = snapshot_dir / f"BTC_IRT_{tf}.csv"
+        snapshot_path = snapshot_dir / f"{symbol}_{tf}.csv"
         frame.to_csv(snapshot_path, index=False)
         snapshot_files[tf] = str(snapshot_path)
         snapshot_hashes[tf] = hashlib.sha256(snapshot_path.read_bytes()).hexdigest()
@@ -177,7 +190,7 @@ def main():
         "buy_hold_benchmark": buy_hold_benchmark,
         "snapshot_files": snapshot_files,
         "snapshot_sha256": snapshot_hashes,
-        "symbol": "BTC_IRT", "venue": "BITPIN",
+        "symbol": symbol, "venue": venue,
         "start_utc": start_dt.isoformat(), "end_utc": end_dt.isoformat(),
         "days": args.days, "base_timeframe": "5m",
         "higher_timeframes": ["15m", "1h"],
@@ -197,6 +210,7 @@ def main():
         "history_fetch_audit": fetch_audit,
         "entry_skipped_due_to_missing_next_5m_candle": entry_gap_skips,
         "data_quality_warning": any(v["gap_count"] > 0 for v in data_quality.values()),
+        "market_data_source": "Binance public Spot klines" if venue == "BINANCE_SPOT" else "Bitpin public candles",
     })
     pd.DataFrame(trades).to_csv(args.output, index=False)
     with open(args.report, "w", encoding="utf-8") as handle:
