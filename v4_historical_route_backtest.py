@@ -11,7 +11,8 @@ from datetime import datetime, timedelta, timezone
 import pandas as pd
 
 import btc_analyzer as analyzer
-from backtest_v314 import fetch_history, TIMEFRAMES
+from backtest_v314 import TIMEFRAMES
+from v4_bitpin_history import fetch_bitpin_history
 from v4_historical_validation import normalize_history
 from v4_historical_route_engine import (
     CostModel, build_report, generate_route_candidates,
@@ -64,9 +65,13 @@ def main():
     start_dt = end_dt - timedelta(days=args.days)
     start_ts, end_ts = int(start_dt.timestamp()), int(end_dt.timestamp())
     frames = {}
+    fetch_audit = {}
     for tf, seconds in TIMEFRAMES.items():
         print(f"FETCH {tf}", flush=True)
-        raw = fetch_history(tf, start_ts - 500 * seconds, end_ts)
+        raw, fetch_audit[tf] = fetch_bitpin_history(
+            tf, start_ts - 500 * seconds, end_ts,
+            symbol=analyzer.SYMBOL,
+        )
         frames[tf] = normalize_history(raw)
 
     snapshot_dir = Path(args.snapshot_dir)
@@ -92,8 +97,16 @@ def main():
             "last_timestamp": int(frame["timestamp"].iloc[-1]),
             "expected_interval_seconds": step,
             "gap_count": int((diffs != step).sum()),
-            "missing_candle_estimate": int(sum(max(0, int(delta // step) - 1) for delta in diffs)),
-            "duplicate_timestamps_after_normalization": 0,
+            "missing_candle_estimate": int(sum(max(0, int(delta // step) - 1) for delta in diffs if int(delta) % step == 0)),
+            "irregular_interval_count": int((diffs % step != 0).sum()),
+            "non_aligned_timestamp_count": int((frame["timestamp"] % step != 0).sum()),
+            "duplicate_timestamps_raw": int(fetch_audit[tf]["raw_duplicate_rows"]),
+            "duplicate_timestamps_after_normalization": int(frame["timestamp"].duplicated().sum()),
+            "raw_rows": int(fetch_audit[tf]["raw_rows"]),
+            "invalid_rows": int(fetch_audit[tf]["invalid_rows"]),
+            "out_of_window_rows": int(fetch_audit[tf]["out_of_window_rows"]),
+            "empty_request_windows": int(fetch_audit[tf]["empty_request_windows"]),
+            "request_count": int(fetch_audit[tf]["request_count"]),
         }
     entry_gap_skips = 0
     for i, row in base.iterrows():
@@ -181,6 +194,7 @@ def main():
         "position_sizing_performed": False,
         "rejected": rejected,
         "data_quality": data_quality,
+        "history_fetch_audit": fetch_audit,
         "entry_skipped_due_to_missing_next_5m_candle": entry_gap_skips,
         "data_quality_warning": any(v["gap_count"] > 0 for v in data_quality.values()),
     })
