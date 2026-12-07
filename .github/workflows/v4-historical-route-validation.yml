@@ -1,0 +1,76 @@
+name: V4 Historical Route Validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Historical window in days"
+        required: true
+        default: "60"
+        type: number
+      fee_bps:
+        description: "Fee per side in basis points"
+        required: true
+        default: "10"
+        type: number
+      slippage_bps:
+        description: "Adverse slippage per side in basis points"
+        required: true
+        default: "5"
+        type: number
+      max_holding_bars:
+        description: "Maximum holding duration in 5m candles"
+        required: true
+        default: "288"
+        type: number
+
+permissions:
+  contents: read
+
+jobs:
+  historical-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout V4 research branch
+        uses: actions/checkout@v4
+        with:
+          ref: v4-market-scanner-foundation
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install research dependencies
+        run: python -m pip install --upgrade requests pandas numpy
+
+      - name: Run deterministic validation tests
+        run: |
+          python -m unittest -v \
+            test_v4_historical_validation.py \
+            test_v4_historical_route_engine.py
+
+      - name: Run BTC/IRT historical route evaluation
+        env:
+          DAYS: ${{ inputs.days }}
+          FEE_BPS: ${{ inputs.fee_bps }}
+          SLIPPAGE_BPS: ${{ inputs.slippage_bps }}
+          MAX_HOLDING_BARS: ${{ inputs.max_holding_bars }}
+        run: |
+          python v4_historical_route_backtest.py \
+            --days "$DAYS" \
+            --fee-bps "$FEE_BPS" \
+            --slippage-bps "$SLIPPAGE_BPS" \
+            --max-holding-bars "$MAX_HOLDING_BARS" \
+            --output v4_historical_trades.csv \
+            --report v4_historical_report.json
+
+      - name: Upload historical research evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-historical-route-validation-${{ github.run_number }}
+          path: |
+            v4_historical_trades.csv
+            v4_historical_report.json
+          retention-days: 90
