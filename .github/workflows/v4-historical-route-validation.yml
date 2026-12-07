@@ -1,6 +1,11 @@
 name: V4 Historical Route Validation
 
 on:
+  push:
+    branches:
+      - v4-market-scanner-foundation
+    paths:
+      - "RUN_V4_HISTORICAL_BACKTEST"
   workflow_dispatch:
     inputs:
       days:
@@ -53,10 +58,10 @@ jobs:
 
       - name: Run BTC/IRT historical route evaluation
         env:
-          DAYS: ${{ inputs.days }}
-          FEE_BPS: ${{ inputs.fee_bps }}
-          SLIPPAGE_BPS: ${{ inputs.slippage_bps }}
-          MAX_HOLDING_BARS: ${{ inputs.max_holding_bars }}
+          DAYS: ${{ github.event.inputs.days || '60' }}
+          FEE_BPS: ${{ github.event.inputs.fee_bps || '10' }}
+          SLIPPAGE_BPS: ${{ github.event.inputs.slippage_bps || '5' }}
+          MAX_HOLDING_BARS: ${{ github.event.inputs.max_holding_bars || '288' }}
         run: |
           python v4_historical_route_backtest.py \
             --days "$DAYS" \
