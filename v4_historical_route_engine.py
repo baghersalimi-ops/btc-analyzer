@@ -299,6 +299,14 @@ def build_report(trades: list[dict], *, metadata: dict | None = None) -> dict:
     for route in ROUTES:
         route_trades = [x for x in trades if x.get("route") == route]
         stats = route_statistics(route_trades)
+        outcomes = {}
+        for trade in route_trades:
+            outcome = trade.get("outcome", "UNKNOWN")
+            outcomes[outcome] = outcomes.get(outcome, 0) + 1
+        stats["entry_filled_count"] = sum(
+            trade.get("outcome") != "GAP_INVALID" for trade in route_trades
+        )
+        stats["outcome_counts"] = outcomes
         # Keep JSON standards-compliant.
         if stats["profit_factor"] is not None and not math.isfinite(stats["profit_factor"]):
             stats["profit_factor"] = "Infinity"
