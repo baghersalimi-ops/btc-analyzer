@@ -113,6 +113,32 @@ class HistoricalRouteEngineTests(unittest.TestCase):
         candidates = generate_route_candidates(results, Engine)
         self.assertEqual(set(candidates), {"BREAKOUT", "RETEST", "PULLBACK"})
 
+
+    def test_data_gap_leaves_trade_unresolved(self):
+        result = simulate_long_trade(
+            PLAN, candle(0), pd.DataFrame([candle(600, hi=115, lo=95)]),
+            cost_model=CostModel(0, 0),
+        )
+        self.assertEqual(result["outcome"], "DATA_GAP")
+        self.assertIsNone(result["realized_r"])
+
+    def test_actual_next_open_must_preserve_minimum_one_r_to_tp1(self):
+        result = simulate_long_trade(
+            PLAN, candle(0, op=105), pd.DataFrame(),
+            cost_model=CostModel(0, 0),
+        )
+        self.assertEqual(result["outcome"], "GAP_INVALID")
+        self.assertIn("BELOW 1R", result["reason"])
+
+    def test_bars_held_counts_until_exit_not_full_horizon(self):
+        result = simulate_long_trade(
+            PLAN, candle(0, hi=105, lo=89), pd.DataFrame([
+                candle(300), candle(600), candle(900)
+            ]), max_holding_bars=4, cost_model=CostModel(0, 0),
+        )
+        self.assertEqual(result["outcome"], "SL")
+        self.assertEqual(result["bars_held"], 1)
+
     def test_statistics(self):
         trades = [
             {"route": "BREAKOUT", "realized_r": 1.0},
