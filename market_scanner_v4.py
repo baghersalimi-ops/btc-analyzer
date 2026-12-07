@@ -131,6 +131,15 @@ def okx_quote_turnover(base_volume: Any, last_price: Any) -> float | None:
     return volume * price if volume is not None and price is not None else None
 
 
+def is_okx_crypto_swap(market: dict) -> bool:
+    symbol = str(market.get("instId", "")).upper()
+    return (
+        market.get("state") == "live"
+        and symbol.endswith("-USDT-SWAP")
+        and str(market.get("instCategory", "")) == "1"
+    )
+
+
 def bitpin_scan() -> list[dict]:
     """Bitpin public spot markets. Unknown quote-volume schemas stay unranked."""
     markets_payload = get_json(f"{BITPIN_BASE}/api/v1/mkt/markets/")
@@ -246,10 +255,7 @@ def okx_swap_scan() -> list[dict]:
         if not isinstance(market, dict):
             continue
         symbol = str(market.get("instId", "")).upper()
-        if market.get("state") != "live" or not symbol.endswith("-USDT-SWAP"):
-            continue
-        # Keep the crypto scanner from mixing tokenized equities/commodities.
-        if str(market.get("instCategory", "")) != "1":
+        if not is_okx_crypto_swap(market):
             continue
         ticker = ticker_by_symbol.get(symbol, {})
         last = as_float(ticker.get("last"))
