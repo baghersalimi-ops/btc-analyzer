@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -96,6 +97,8 @@ def direct_engine_path(snapshot: dict) -> tuple[dict, dict]:
         "directional_setup": directional_setup,
         "entry_state": entry_state,
         "pullback_entry": pullback_entry,
+        "retest_trade_plan": retest_plan,
+        "pullback_trade_plan": pullback_plan,
         "route_decision": route_decision,
         "trade_plan": trade_plan,
         "final_route": final_route,
@@ -160,7 +163,10 @@ def run_parity(symbol: str = "BTC_IRT", limit: int = 500,
                report_path: str = "bitpin_parity_report.json",
                snapshot_path: str = "bitpin_candle_snapshot.json") -> dict:
     # Critical: this is the ONLY live fetch. Both paths below reuse this object.
-    snapshot = fetch_bitpin_symbol(symbol=symbol, limit=limit)
+    snapshot_end_timestamp = int(time.time())
+    snapshot = fetch_bitpin_symbol(
+        symbol=symbol, limit=limit, now=snapshot_end_timestamp
+    )
     direct, direct_frames = direct_engine_path(snapshot)
     adapted = analyze_symbol_candles(
         symbol=snapshot["symbol"],
@@ -176,6 +182,8 @@ def run_parity(symbol: str = "BTC_IRT", limit: int = 500,
         "directional_setup": adapted["directional_setup"],
         "entry_state": adapted["entry_state"],
         "pullback_entry": adapted["pullback_entry"],
+        "retest_trade_plan": adapted["retest_trade_plan"],
+        "pullback_trade_plan": adapted["pullback_trade_plan"],
         "route_decision": adapted["route_decision"],
         "trade_plan": adapted["trade_plan"],
         "final_route": adapted["final_route"],
@@ -228,6 +236,7 @@ def run_parity(symbol: str = "BTC_IRT", limit: int = 500,
         "data_source": snapshot["source"],
         "fetch_count": len(REQUIRED_TIMEFRAMES),
         "single_snapshot_reused": True,
+        "shared_request_end_timestamp": snapshot_end_timestamp,
         "candle_counts": candle_counts,
         "comparison": {
             "analysis_field_differences": differences,
