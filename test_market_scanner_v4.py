@@ -1,0 +1,37 @@
+import unittest
+from market_scanner_v4 import normalize_record, rank_records, unwrap_list
+
+
+class ScannerTests(unittest.TestCase):
+    def test_unwrap_common_envelopes(self):
+        self.assertEqual(unwrap_list({"results": [{"symbol": "BTC"}]}), [{"symbol": "BTC"}])
+        self.assertEqual(unwrap_list({"data": {"list": [{"symbol": "ETH"}]}}), [{"symbol": "ETH"}])
+
+    def test_normalize_bybit_fraction_change(self):
+        row = normalize_record("BYBIT", "LINEAR_PERPETUAL", "BTCUSDT",
+                               "65000", "1000000", "0.025", "Trading", "USDT")
+        self.assertEqual(row["last_price"], 65000.0)
+        self.assertEqual(row["quote_volume_24h"], 1000000.0)
+        self.assertEqual(row["change_24h_pct"], 0.025)
+
+    def test_rank_separately_by_venue(self):
+        rows = [
+            normalize_record("BINANCE", "SPOT", "BTCUSDT", 100, 1000, 1, "TRADING", "USDT"),
+            normalize_record("BINANCE", "SPOT", "ETHUSDT", 10, 100, 2, "TRADING", "USDT"),
+            normalize_record("BYBIT", "LINEAR_PERPETUAL", "BTCUSDT", 100, 5000, 1, "Trading", "USDT"),
+        ]
+        ranked, unranked = rank_records(rows, limit=10)
+        self.assertEqual(len(ranked), 3)
+        self.assertEqual(len(unranked), 0)
+        self.assertEqual({x["venue"] for x in ranked}, {"BINANCE", "BYBIT"})
+        self.assertEqual([x["rank"] for x in ranked if x["venue"] == "BYBIT"], [1])
+
+    def test_missing_quote_volume_not_fabricated(self):
+        row = normalize_record("BITPIN", "SPOT", "BTC_IRT", 1, None, None, "TRADING", "IRT")
+        ranked, unranked = rank_records([row])
+        self.assertEqual(ranked, [])
+        self.assertEqual(len(unranked), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
