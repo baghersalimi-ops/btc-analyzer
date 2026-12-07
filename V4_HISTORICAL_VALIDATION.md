@@ -106,3 +106,14 @@ The route report also includes an independent BTC/IRT buy-and-hold benchmark ove
 ## Reproducible source snapshots
 
 Each historical run now exports normalized 5m, 15m and 1h OHLCV CSV snapshots and records their SHA-256 hashes in the JSON report. The GitHub Actions artifact archives these source snapshots together with the trades CSV and report. This allows later cost-sensitivity and reporting changes to reuse the exact same historical data rather than silently fetching a different market-data sample.
+
+
+## Independent audit of the legacy V3.14 backtest harness
+
+Code review of `backtest_v314.py` found a material timing issue in its legacy `make_results_at(t, ...)` path: it selects 5m, 15m and 1h rows using candle OPEN timestamps `<= t`, while the loop treats `t` as the decision instant. For open-time candle timestamps, this can include a candle that has not yet closed at decision time (most directly the current 5m candle). That can introduce look-ahead bias in the legacy backtest output.
+
+The V4 research runner intentionally does not reuse that signal-timing loop. It evaluates each 5m bar only at its close (`open_timestamp + 300s`) and includes a 5m/15m/1h candle only when its full duration has elapsed. Entry is then simulated at the next 5m candle open. This timing difference must be kept explicit when comparing any legacy V3.14 backtest result with V4 research results.
+
+The legacy backtest also applies one global active-trade lock, whereas V4 route diagnostics use independent cooldowns per route and permit cross-route overlap. Therefore route-level V4 R statistics are not directly comparable to the legacy combined trade sequence or portfolio drawdown. A later combined-portfolio simulation must define one shared capital/equity path and a conflict/priority rule for simultaneous route signals.
+
+The legacy file contains two definitions of `evaluate_signal`; the later definition overrides the earlier one at runtime. This is a maintainability hazard and should be cleaned up only in a separately reviewed change, not silently inside the V3.14 analyzer.
