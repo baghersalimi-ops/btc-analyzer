@@ -1,0 +1,84 @@
+# BTC Analyzer V4 — Implementation Roadmap
+
+## Baseline and preservation rules
+
+- Repository: `baghersalimi-ops/btc-analyzer`
+- V3.14 reference branch: `v3.14-pullback-trade-plan`
+- Research baseline: commit `6e6b1147fed66736c5b2e96876a60fc04ea578e1` (timing-safe V3.14 backtest)
+- V4 development branch: `v4-market-scanner-foundation`
+- V3.14 analyzer logic is frozen for this work. Do not edit `btc_analyzer.py`, the V3.14 route engines, or the V3.14 backtest logic as part of the initial V4 foundation.
+- No live order placement. All V4 work is analysis-only / research-only until separately approved and validated.
+
+## Verified V3.14 research baseline
+
+The GitHub Actions run `40199478335` completed successfully on 2026-10-25:
+- Window: 60 days
+- Market: BTC_IRT on Bitpin
+- Timeframes: 5m / 15m / 1h
+- Valid trades: 20
+- Route counts: Breakout 15, Retest 4, Pullback 1
+- Realized result: +7.25R
+- Mean: +0.36R per trade
+- Positive trades: 60%
+- Maximum drawdown: -4.00R
+
+This is a research result, not a production-performance claim. Fees, slippage, out-of-sample validation, and further robustness checks remain required.
+
+## V4 product direction
+
+V4 is intended to add the following capabilities around the V3.14 engine, not replace it:
+
+1. Market scanner and ranked watchlist.
+2. Market overview and multi-timeframe report.
+3. Independent Breakout / Retest / Pullback status per symbol.
+4. Trade recommendation with explicit No Trade / Waiting / Valid states.
+5. Entry zone, stop, staged targets, weighted R:R, expiry and invalidation.
+6. Position sizing calculator (risk-first; leverage affects margin, not permitted risk).
+7. Chart snapshot for each actionable setup.
+8. Performance analytics and per-route/per-symbol validation.
+
+## Data-source principles
+
+- Bitpin remains the execution-market reference for BTC_IRT.
+- Bitpin public market discovery and ticker endpoints may be used for discovering eligible markets.
+- External venues (e.g. Binance / Bybit) must remain separately identified data sources; their volume, trades, order books and deltas must never be represented as Bitpin data.
+- A signal derived from a spot market is not automatically an executable short. Directional research signals and venue-specific execution eligibility must be reported separately.
+- Order Flow / footprint features are deferred until source-level trade-side and historical depth data are verified.
+
+## Implementation sequence
+
+### Phase 0 — Baseline preservation (current)
+- Create an isolated V4 branch from the timing-safe V3.14 research commit.
+- Record baseline metrics and constraints.
+- Do not change V3.14 strategy behavior.
+
+### Phase 1 — Market discovery and scanner contract
+- Verify Bitpin markets/tickers response schemas and rate limits.
+- Define eligible quote currencies, tradability filters, liquidity filters, and symbol-universe size.
+- Build a read-only scanner with deterministic tests and explicit data-source labels.
+- Do not rank symbols using unsupported or missing volume fields.
+
+### Phase 2 — V3.14 multi-symbol analysis adapter
+- Reuse the V3.14 engine through a thin adapter.
+- Keep Breakout, Retest, and Pullback decisions independent.
+- Preserve the single-symbol V3.14 baseline for regression comparison.
+
+### Phase 3 — Report generation
+- Market overview, per-timeframe summary, per-route status, trade plan, expiry, invalidation, and chart snapshot.
+- Report No Trade reasons, not just directional bias.
+
+### Phase 4 — Position sizing and performance analytics
+- Risk-first sizing with fees/slippage assumptions.
+- Per-symbol and per-route expectancy, drawdown, trade counts, and out-of-sample evaluation.
+
+### Phase 5 — Telegram delivery / paper observation
+- Read-only reports and alerts first.
+- No automatic execution in this phase.
+
+## Acceptance criteria
+
+- Existing V3.14 self-tests and timing-safety self-test continue to pass unchanged.
+- Scanner tests cover malformed API payloads, inactive markets, missing tickers, and duplicate symbols.
+- Every reported value includes its source venue and timestamp.
+- Scanner ranking is explainable and reproducible.
+- No live trading credentials are required for public market scanning.
