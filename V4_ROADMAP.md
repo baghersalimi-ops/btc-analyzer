@@ -66,6 +66,7 @@ V4 is intended to add the following capabilities around the V3.14 engine, not re
 
 - Add OKX USDT perpetual swap discovery using public instrument/ticker data; convert documented base-volume to quote turnover transparently.
 - Treat OKX `live` instrument state as tradable for scanner ranking.
+- Restrict the OKX perpetual scanner to crypto `instCategory=1`, excluding tokenized equities and commodities.
 - Bitpin ticker field semantics remain under verification; do not infer 24h percentage or turnover from `daily_change_price` until its units are confirmed.
 
 ### Phase 2 — V3.14 multi-symbol analysis adapter
