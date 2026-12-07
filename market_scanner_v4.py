@@ -47,6 +47,14 @@ def unwrap_list(payload: Any) -> list[dict]:
             nested = unwrap_list(value)
             if nested:
                 return nested
+    # Some SDKs expose all tickers as {symbol: ticker_object}.
+    if payload and all(isinstance(value, dict) for value in payload.values()):
+        rows = []
+        for symbol, value in payload.items():
+            row = dict(value)
+            row.setdefault("symbol", symbol)
+            rows.append(row)
+        return rows
     return []
 
 
@@ -56,6 +64,12 @@ def first_value(row: dict, keys: tuple[str, ...]) -> Any:
         if value not in (None, ""):
             return value
     return None
+
+
+def currency_code(value: Any) -> str | None:
+    if isinstance(value, dict):
+        value = value.get("code") or value.get("currency") or value.get("symbol")
+    return str(value).upper() if value not in (None, "") else None
 
 
 def as_float(value: Any) -> float | None:
@@ -126,10 +140,10 @@ def bitpin_scan() -> list[dict]:
         status_raw = first_value(market, ("status", "state", "is_active", "active", "tradable"))
         status = str(status_raw if status_raw is not None else "UNKNOWN").upper()
 
-        quote = first_value(market, ("quote", "quote_currency", "currency2", "quote_asset"))
+        quote = currency_code(first_value(market, ("quote", "quote_currency", "currency2", "quote_asset")))
         if not quote and "_" in symbol:
             quote = symbol.rsplit("_", 1)[-1]
-        base = first_value(market, ("base", "base_currency", "currency1", "base_asset"))
+        base = currency_code(first_value(market, ("base", "base_currency", "currency1", "base_asset")))
 
         last = first_value(ticker, ("last", "last_price", "price", "close")) or first_value(market, ("last", "last_price", "price"))
         qvol = first_value(ticker, (
@@ -144,7 +158,7 @@ def bitpin_scan() -> list[dict]:
         output.append(normalize_record(
             "BITPIN", "SPOT", symbol, last, qvol, change, status, str(quote).upper() if quote else None
         ))
-        output[-1]["base"] = str(base).upper() if base else None
+        output[-1]["base"] = base
     return output
 
 
