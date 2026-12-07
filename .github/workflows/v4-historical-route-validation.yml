@@ -69,7 +69,8 @@ jobs:
             --slippage-bps "$SLIPPAGE_BPS" \
             --max-holding-bars "$MAX_HOLDING_BARS" \
             --output v4_historical_trades.csv \
-            --report v4_historical_report.json
+            --report v4_historical_report.json \
+            --snapshot-dir v4_historical_snapshot
 
       - name: Upload historical research evidence
         uses: actions/upload-artifact@v4
@@ -78,4 +79,5 @@ jobs:
           path: |
             v4_historical_trades.csv
             v4_historical_report.json
+            v4_historical_snapshot/*.csv
           retention-days: 90
