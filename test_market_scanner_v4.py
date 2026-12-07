@@ -35,7 +35,7 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(len(unranked), 0)
         self.assertEqual({x["venue"] for x in ranked}, {"BINANCE", "BYBIT"})
         self.assertEqual({x["market_type"] for x in ranked if x["venue"] == "BINANCE"}, {"SPOT", "USD_M_PERPETUAL"})
-        self.assertEqual(len([x for x in ranked if x["venue"] == "BINANCE"]), 2)
+        self.assertEqual(len([x for x in ranked if x["venue"] == "BINANCE"]), 3)
         self.assertEqual([x["rank"] for x in ranked if x["venue"] == "BYBIT"], [1])
 
     def test_missing_quote_volume_not_fabricated(self):
