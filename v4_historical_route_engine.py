@@ -230,6 +230,16 @@ def simulate_long_trade(
     }
 
 
+def _wilson_interval(wins: int, total: int, z: float = 1.96):
+    if total <= 0:
+        return None
+    p = wins / total
+    denom = 1.0 + z * z / total
+    center = (p + z * z / (2 * total)) / denom
+    margin = z * math.sqrt((p * (1 - p) / total) + (z * z / (4 * total * total))) / denom
+    return [max(0.0, center - margin) * 100.0, min(1.0, center + margin) * 100.0]
+
+
 def route_statistics(trades: Iterable[dict]) -> dict:
     trades = list(trades)
     rows = [x for x in trades if x.get("realized_r") is not None]
@@ -248,6 +258,8 @@ def route_statistics(trades: Iterable[dict]) -> dict:
         "trades_resolved": len(rows),
         "trades_unresolved": sum(x.get("realized_r") is None for x in trades),
         "win_rate_pct": (len(wins) / len(rows) * 100.0) if rows else None,
+        "win_rate_95ci_pct": _wilson_interval(len(wins), len(rows)),
+        "sample_size_warning": "LOW_SAMPLE_LT_30" if len(rows) < 30 else None,
         "expectancy_r": (sum(values) / len(values)) if values else None,
         "net_r": sum(values) if values else None,
         "profit_factor": (gross_profit / gross_loss) if gross_loss > 0 else (math.inf if gross_profit > 0 else None),
