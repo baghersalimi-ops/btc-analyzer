@@ -145,3 +145,24 @@ A new deterministic test module, `test_v4_bitpin_history.py`, covers window boun
 ### Important limitation
 
 The earlier historical artifacts did not preserve raw API responses or per-request diagnostics. Therefore their reported 5m gaps cannot be attributed retrospectively to Bitpin itself, the API query windows, or the old ingestion/normalization process. A fresh run on this branch is required to distinguish these causes. No strategy-performance conclusion is accepted until that fresh artifact is reviewed.
+
+
+## Stage 4 — independent Binance Spot BTCUSDT market data
+
+The V4 historical runner now supports two explicitly separate market-data sources:
+- `BINANCE_SPOT` (default): public Binance Spot klines; default symbol `BTCUSDT`.
+- `BITPIN`: public Bitpin candles; default symbol `BTC_IRT`.
+
+The scheduled/triggered validation workflow now evaluates `BTCUSDT` from Binance Spot by default. It runs the same frozen V3.14 indicator and route-plan functions over the Binance OHLCV history, but does not call Bitpin candle or wallet endpoints. No API key, account connection, wallet access, leverage, or order execution is used.
+
+The Binance adapter (`v4_binance_history.py`) uses the public Spot klines endpoint, millisecond open/close timestamps, UTC interval alignment, paginated requests capped at 1,000 candles, retry handling, and an auditable per-page record. It records raw duplicate timestamps before out-of-window filtering, malformed rows, out-of-window rows, empty responses, request counts, and unique normalized candles. The adapter rejects incomplete terminal candles and fails closed on invalid responses.
+
+The deterministic Binance adapter tests are included in the historical validation workflow. A separate CI run passed all five adapter tests before the first full BTCUSDT historical evaluation was launched.
+
+### Interpretation boundary
+
+- Binance Spot BTCUSDT is the current independent reference series for V4 research because the user's crypto-denominated holdings and intended quote currency are USDT.
+- Spot OHLCV is not Futures OHLCV. If leveraged Futures execution becomes the target, USDⓈ-M Futures history must be collected and evaluated separately; do not merge it with Spot candles.
+- A Binance Spot backtest does not establish executable profitability on another venue. Venue-specific spread, fees, slippage, liquidity, and execution-price differences require a later independent execution-venue validation.
+- The V3.14 analysis functions are reused as signal logic, but the old Bitpin-specific fetch path is bypassed. The research runner remains read-only.
+- No performance conclusion is accepted until the BTCUSDT artifact, coverage diagnostics, snapshot hashes, route report, and trade-level CSV have been reviewed.
