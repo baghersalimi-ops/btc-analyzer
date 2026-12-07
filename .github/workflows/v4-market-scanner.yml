@@ -1,6 +1,9 @@
 name: V4 Multi-Venue Market Scanner
 
 on:
+  push:
+    branches:
+      - v4-market-scanner-foundation
   workflow_dispatch:
     inputs:
       limit:
