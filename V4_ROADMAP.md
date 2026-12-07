@@ -41,7 +41,8 @@ V4 is intended to add the following capabilities around the V3.14 engine, not re
 
 - Bitpin remains the execution-market reference for BTC_IRT.
 - Bitpin public market discovery and ticker endpoints may be used for discovering eligible markets.
-- External venues (e.g. Binance / Bybit) must remain separately identified data sources; their volume, trades, order books and deltas must never be represented as Bitpin data.
+- External venues (e.g. Binance / Bybit; OKX as an additional scanner source) must remain separately identified data sources; their volume, trades, order books and deltas must never be represented as Bitpin data.
+- The initially approved analysis combination is Bitpin plus Binance / Bybit. OKX may supplement discovery but must not be silently substituted for either source.
 - A signal derived from a spot market is not automatically an executable short. Directional research signals and venue-specific execution eligibility must be reported separately.
 - Order Flow / footprint features are deferred until source-level trade-side and historical depth data are verified.
 
@@ -69,10 +70,16 @@ V4 is intended to add the following capabilities around the V3.14 engine, not re
 - Restrict the OKX perpetual scanner to crypto `instCategory=1`, excluding tokenized equities and commodities.
 - Bitpin ticker field semantics remain under verification; do not infer 24h percentage or turnover from `daily_change_price` until its units are confirmed.
 
-### Phase 2 — V3.14 multi-symbol analysis adapter
-- Reuse the V3.14 engine through a thin adapter.
-- Keep Breakout, Retest, and Pullback decisions independent.
-- Preserve the single-symbol V3.14 baseline for regression comparison.
+### Phase 2 — V3.14 multi-symbol analysis adapter (in progress)
+- Add `v4_multi_symbol_adapter.py`; keep `btc_analyzer.py` unchanged.
+- Normalize and validate venue OHLCV data before passing it to V3.14.
+- Require 1m / 5m / 15m / 1h candle sets, with at least 220 valid candles per timeframe.
+- Reuse V3.14 timeframe analysis, market decision, Breakout / Retest / Pullback engines, and route arbitration through dependency injection.
+- Preserve venue, market type, symbol, candle counts, and source timestamp in every analysis result.
+- Keep position sizing and execution disabled in the adapter.
+- Expose the existing V3.14 directional SHORT candidate separately; do not treat it as a route-approved short until a dedicated short route and short trade-plan tests exist.
+- Extend CI to run both scanner and adapter regression tests.
+- Next: add venue-specific candle fetchers (Bitpin, Binance, Bybit) and prove the same BTC/IRT V3.14 baseline is reproduced through the adapter before expanding the symbol universe.
 
 ### Phase 3 — Report generation
 - Market overview, per-timeframe summary, per-route status, trade plan, expiry, invalidation, and chart snapshot.
