@@ -231,6 +231,7 @@ def simulate_long_trade(
 
 
 def route_statistics(trades: Iterable[dict]) -> dict:
+    trades = list(trades)
     rows = [x for x in trades if x.get("realized_r") is not None]
     values = [float(x["realized_r"]) for x in rows]
     wins = [x for x in values if x > 0]
@@ -243,9 +244,9 @@ def route_statistics(trades: Iterable[dict]) -> dict:
     gross_profit = sum(wins)
     gross_loss = abs(sum(losses))
     return {
-        "trades_total": len(list(trades)) if not isinstance(trades, list) else len(trades),
+        "trades_total": len(trades),
         "trades_resolved": len(rows),
-        "trades_censored": sum(x.get("realized_r") is None for x in (trades if isinstance(trades, list) else rows)),
+        "trades_unresolved": sum(x.get("realized_r") is None for x in trades),
         "win_rate_pct": (len(wins) / len(rows) * 100.0) if rows else None,
         "expectancy_r": (sum(values) / len(values)) if values else None,
         "net_r": sum(values) if values else None,
