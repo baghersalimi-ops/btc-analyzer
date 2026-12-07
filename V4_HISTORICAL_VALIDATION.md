@@ -39,7 +39,7 @@ Timestamp convention: Bitpin's published API contract describes candle `ts` as t
 - Evaluate entry at the next 5m candle open; retain planned levels and actual fill separately; reject gap-invalid entries.
 - Resolve same-candle ambiguity conservatively (stop-first before TP1; after TP1, breakeven before TP2 if both are touched).
 - Make fee and slippage explicit configurable inputs; never silently assume zero costs.
-- Report route-level counts, win rate, expectancy in R, profit factor, max drawdown, unresolved/open trades, and uncertainty/sample-size warnings.
+- Report route-level counts, win rate with a 95% Wilson interval, expectancy in R, profit factor, max drawdown, unresolved/open trades, and a low-sample warning below 30 resolved trades.
 - Use chronological in-sample/out-of-sample separation; do not tune on the evaluation period.
 - Keep Short out of the accepted matrix until a real Short route is independently implemented and tested.
 - Keep execution, wallet access and position sizing disabled.
@@ -74,7 +74,7 @@ Run locally or in a manually dispatched research environment:
 python v4_historical_route_backtest.py --days 60 --fee-bps 10 --slippage-bps 5
 ```
 
-The runner writes a per-trade CSV and a route-level JSON report. Censored trades without a full evaluation horizon are excluded from realized-R metrics and counted as unresolved. The default 288-bar horizon is 24 hours on 5m candles.
+The runner writes a per-trade CSV and a route-level JSON report. Censored trades without a full evaluation horizon are excluded from realized-R metrics and counted as unresolved. The report includes a 95% Wilson interval for win rate and flags fewer than 30 resolved trades as a low sample. The default 288-bar horizon is 24 hours on 5m candles. A manual GitHub Actions workflow is available at `.github/workflows/v4-historical-route-validation.yml`; open Actions → V4 Historical Route Validation → Run workflow, choose the window and cost assumptions, and download the resulting artifact.
 
 ## Stage 2 limitations / acceptance boundary
 
