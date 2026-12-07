@@ -313,7 +313,7 @@ def build_report(limit: int = 10) -> dict:
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "mode": "READ_ONLY_MARKET_DISCOVERY_NO_TRADE_SIGNALS",
         "ranking_note": (
-            Ranks liquidity/activity within each venue+market type+quote only. "
+            "Ranks liquidity/activity within each venue+market type+quote only. "
             "It is not a directional signal, profitability estimate, or execution recommendation."
         ),
         "sources": sources,
