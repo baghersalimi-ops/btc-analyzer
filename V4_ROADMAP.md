@@ -56,6 +56,9 @@ V4 is intended to add the following capabilities around the V3.14 engine, not re
 - Verify Bitpin markets/tickers response schemas and rate limits.
 - Define eligible quote currencies, tradability filters, liquidity filters, and symbol-universe size.
 - Build a read-only scanner with deterministic tests and explicit data-source labels.
+- Add Binance USD-M perpetual discovery as a separate market type; never merge its volume or prices with spot.
+- Normalize Bitpin symbol aliases (`BTC/IRT` and `BTC_IRT`) before ticker joins.
+- Continue validating Bitpin ticker turnover fields; do not infer quote turnover from base volume unless its time window and units are verified.
 - Do not rank symbols using unsupported or missing volume fields.
 
 ### Phase 2 — V3.14 multi-symbol analysis adapter
