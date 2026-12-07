@@ -200,7 +200,7 @@ def rank_records(records: list[dict], limit: int = 10) -> tuple[list[dict], list
     """Rank only within a venue and market type; no fabricated cross-market score."""
     groups: dict[tuple[str, str, str | None], list[dict]] = {}
     for row in records:
-        if row.get("status") not in ("TRADING", "TRUE", "ACTIVE", "1"):
+        if str(row.get("status", "")).upper() not in ("TRADING", "TRUE", "ACTIVE", "1"):
             continue
         if not row.get("last_price") or row["last_price"] <= 0:
             continue
