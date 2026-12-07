@@ -177,6 +177,10 @@ def fetch_binance_spot_history(
         next_cursor = max(valid_open_times) + step_ms
         if next_cursor <= cursor_ms:
             raise BinanceHistoryError("Pagination made no forward progress")
+        # A candle opening at next_cursor cannot be fully closed by end_ms
+        # when its close timestamp would exceed the requested end bound.
+        if next_cursor + step_ms - 1 > end_ms:
+            break
         cursor_ms = next_cursor
         if sleep_seconds > 0:
             time.sleep(sleep_seconds)
