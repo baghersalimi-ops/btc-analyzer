@@ -25,6 +25,7 @@ SESSION.headers.update({"User-Agent": USER_AGENT, "Accept": "application/json"})
 BITPIN_BASE = "https://api.bitpin.org"
 BINANCE_BASE = "https://data-api.binance.vision"
 BYBIT_BASE = "https://api.bybit.com"
+BINANCE_FUTURES_BASE = "https://fapi.binance.com"
 
 
 def get_json(url: str, params: dict | None = None) -> Any:
@@ -70,6 +71,11 @@ def currency_code(value: Any) -> str | None:
     if isinstance(value, dict):
         value = value.get("code") or value.get("currency") or value.get("symbol")
     return str(value).upper() if value not in (None, "") else None
+
+
+def canonical_symbol(value: Any) -> str:
+    """Normalize documented Bitpin spellings without changing venue identity."""
+    return str(value or "").strip().upper().replace("/", "_").replace("-", "_")
 
 
 def as_float(value: Any) -> float | None:
@@ -128,14 +134,14 @@ def bitpin_scan() -> list[dict]:
     for ticker in tickers:
         symbol = first_value(ticker, ("symbol", "market", "code", "name"))
         if symbol:
-            ticker_by_symbol[str(symbol).upper()] = ticker
+            ticker_by_symbol[canonical_symbol(symbol)] = ticker
 
     output = []
     for market in markets:
         symbol = first_value(market, ("symbol", "market", "code", "name"))
         if not symbol:
             continue
-        symbol = str(symbol).upper()
+        symbol = canonical_symbol(symbol)
         ticker = ticker_by_symbol.get(symbol, {})
         status_raw = first_value(market, ("status", "state", "is_active", "active", "tradable"))
         status = str(status_raw if status_raw is not None else "UNKNOWN").upper()
@@ -180,6 +186,31 @@ def binance_scan() -> list[dict]:
             market.get("status", "UNKNOWN"), market.get("quoteAsset")
         ))
         output[-1]["base"] = market.get("baseAsset")
+    return output
+
+
+def binance_futures_scan() -> list[dict]:
+    """Binance USD-M perpetual futures; never merged with spot records."""
+    info = get_json(f"{BINANCE_FUTURES_BASE}/fapi/v1/exchangeInfo")
+    tickers = unwrap_list(get_json(f"{BINANCE_FUTURES_BASE}/fapi/v1/ticker/24hr"))
+    ticker_by_symbol = {str(x.get("symbol", "")).upper(): x for x in tickers}
+    output = []
+    for market in info.get("symbols", []) if isinstance(info, dict) else []:
+        if not isinstance(market, dict):
+            continue
+        if market.get("status") != "TRADING":
+            continue
+        if market.get("contractType") != "PERPETUAL" or market.get("quoteAsset") != "USDT":
+            continue
+        symbol = str(market.get("symbol", "")).upper()
+        ticker = ticker_by_symbol.get(symbol, {})
+        output.append(normalize_record(
+            "BINANCE", "USD_M_PERPETUAL", symbol, ticker.get("lastPrice"),
+            ticker.get("quoteVolume"), ticker.get("priceChangePercent"),
+            market.get("status", "UNKNOWN"), market.get("quoteAsset")
+        ))
+        output[-1]["base"] = market.get("baseAsset")
+        output[-1]["contract_type"] = market.get("contractType")
     return output
 
 
@@ -265,7 +296,7 @@ def rank_records(records: list[dict], limit: int = 10) -> tuple[list[dict], list
 def build_report(limit: int = 10) -> dict:
     sources = {}
     all_records = []
-    for name, function in (("BITPIN", bitpin_scan), ("BINANCE", binance_scan), ("BYBIT", bybit_scan)):
+    for name, function in (("BITPIN", bitpin_scan), ("BINANCE_SPOT", binance_scan), ("BINANCE_USDM", binance_futures_scan), ("BYBIT", bybit_scan)):
         try:
             rows = function()
             sources[name] = {"status": "OK", "markets_seen": len(rows)}
@@ -282,7 +313,7 @@ def build_report(limit: int = 10) -> dict:
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "mode": "READ_ONLY_MARKET_DISCOVERY_NO_TRADE_SIGNALS",
         "ranking_note": (
-            "Ranks liquidity/activity within each venue+market type+quote only. "
+            Ranks liquidity/activity within each venue+market type+quote only. "
             "It is not a directional signal, profitability estimate, or execution recommendation."
         ),
         "sources": sources,
