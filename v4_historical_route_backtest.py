@@ -130,7 +130,26 @@ def main():
         if i and i % 2000 == 0:
             print(f"PROGRESS {i}/{len(base)} trades={len(trades)}", flush=True)
 
+    eval_base = base.loc[
+        (base["timestamp"] >= start_ts) & (base["timestamp"] <= end_ts)
+    ].reset_index(drop=True)
+    if len(eval_base) >= 2:
+        close_curve = eval_base["close"].astype(float)
+        normalized = close_curve / float(close_curve.iloc[0])
+        drawdown = normalized / normalized.cummax() - 1.0
+        buy_hold_benchmark = {
+            "method": "first evaluation candle close to last evaluation candle close",
+            "start_close": float(close_curve.iloc[0]),
+            "end_close": float(close_curve.iloc[-1]),
+            "return_pct": float((normalized.iloc[-1] - 1.0) * 100.0),
+            "max_drawdown_pct": float(drawdown.min() * 100.0),
+            "candles": int(len(eval_base)),
+        }
+    else:
+        buy_hold_benchmark = {"status": "INSUFFICIENT_DATA"}
+
     report = build_report(trades, metadata={
+        "buy_hold_benchmark": buy_hold_benchmark,
         "symbol": "BTC_IRT", "venue": "BITPIN",
         "start_utc": start_dt.isoformat(), "end_utc": end_dt.isoformat(),
         "days": args.days, "base_timeframe": "5m",
