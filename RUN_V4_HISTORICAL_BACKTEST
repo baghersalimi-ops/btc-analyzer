@@ -1,4 +1,4 @@
-One-time trigger for Binance Spot BTCUSDT 60-day V4 historical route validation.
+One-time trigger for Binance Spot BTCUSDT 180-day V4 historical route validation.
 Default assumptions: fee 10 bps/side, adverse slippage 5 bps/side, max holding 288 five-minute bars.
 
 Data source: Binance public Spot klines; independent of any user exchange account. No API key, wallet access, or order execution.
