@@ -101,3 +101,8 @@ These controls were added after code review. The first historical run started be
 
 
 The route report also includes an independent BTC/IRT buy-and-hold benchmark over the same evaluation window (first evaluation candle close to last evaluation candle close), including return and maximum drawdown. This is a market-context benchmark in percentage terms; it is not directly interchangeable with per-trade R metrics. Route reports also separate entry-filled counts and outcome categories such as stop, TP1/BE, TP2, time exit, data gap and invalid next-open fill.
+
+
+## Reproducible source snapshots
+
+Each historical run now exports normalized 5m, 15m and 1h OHLCV CSV snapshots and records their SHA-256 hashes in the JSON report. The GitHub Actions artifact archives these source snapshots together with the trades CSV and report. This allows later cost-sensitivity and reporting changes to reuse the exact same historical data rather than silently fetching a different market-data sample.
