@@ -1,5 +1,5 @@
 import unittest
-from market_scanner_v4 import normalize_record, rank_records, unwrap_list
+from market_scanner_v4 import canonical_symbol, normalize_record, rank_records, unwrap_list
 
 
 class ScannerTests(unittest.TestCase):
@@ -7,6 +7,10 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(unwrap_list({"results": [{"symbol": "BTC"}]}), [{"symbol": "BTC"}])
         self.assertEqual(unwrap_list({"data": {"list": [{"symbol": "ETH"}]}}), [{"symbol": "ETH"}])
         self.assertEqual(unwrap_list({"BTC_USDT": {"price": "1"}}), [{"price": "1", "symbol": "BTC_USDT"}])
+
+    def test_bitpin_symbol_spellings_match(self):
+        self.assertEqual(canonical_symbol("btc/irt"), "BTC_IRT")
+        self.assertEqual(canonical_symbol("BTC_IRT"), "BTC_IRT")
 
     def test_normalize_bybit_fraction_change(self):
         row = normalize_record("BYBIT", "LINEAR_PERPETUAL", "BTCUSDT",
@@ -24,11 +28,13 @@ class ScannerTests(unittest.TestCase):
             normalize_record("BINANCE", "SPOT", "BTCUSDT", 100, 1000, 1, "TRADING", "USDT"),
             normalize_record("BINANCE", "SPOT", "ETHUSDT", 10, 100, 2, "TRADING", "USDT"),
             normalize_record("BYBIT", "LINEAR_PERPETUAL", "BTCUSDT", 100, 5000, 1, "Trading", "USDT"),
+            normalize_record("BINANCE", "USD_M_PERPETUAL", "BTCUSDT", 100, 8000, 1, "TRADING", "USDT"),
         ]
         ranked, unranked = rank_records(rows, limit=10)
         self.assertEqual(len(ranked), 3)
         self.assertEqual(len(unranked), 0)
         self.assertEqual({x["venue"] for x in ranked}, {"BINANCE", "BYBIT"})
+        self.assertEqual({x["market_type"] for x in ranked if x["venue"] == "BINANCE"}, {"SPOT", "USD_M_PERPETUAL"})
         self.assertEqual(len([x for x in ranked if x["venue"] == "BINANCE"]), 2)
         self.assertEqual([x["rank"] for x in ranked if x["venue"] == "BYBIT"], [1])
 
