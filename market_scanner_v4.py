@@ -188,6 +188,8 @@ def bitpin_scan() -> list[dict]:
         "ticker_records": len(tickers),
         "matched_tickers": matched_tickers,
         "sample_ticker_fields": sorted(list(tickers[0].keys())) if tickers else [],
+        "sample_ticker_values": tickers[0] if tickers else {},
+        "btc_ticker_values": next((x for x in tickers if canonical_symbol(x.get("symbol")) == "BTC_IRT"), {}),
         "recognized_quote_turnover": sum(1 for row in output if row["quote_volume_24h"] is not None),
         "recognized_24h_change": sum(1 for row in output if row["change_24h_pct"] is not None),
     })
