@@ -65,6 +65,7 @@ V4 is intended to add the following capabilities around the V3.14 engine, not re
 - Do not rank symbols using unsupported or missing volume fields.
 
 - Add OKX USDT perpetual swap discovery using public instrument/ticker data; convert documented base-volume to quote turnover transparently.
+- Parse Bitpin `daily_change_price` into a percentage change only when the implied prior price is positive; quote turnover remains unranked until its unit is verified.
 
 ### Phase 2 — V3.14 multi-symbol analysis adapter
 - Reuse the V3.14 engine through a thin adapter.
