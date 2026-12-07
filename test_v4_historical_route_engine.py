@@ -28,7 +28,8 @@ class HistoricalRouteEngineTests(unittest.TestCase):
         self.assertFalse(valid_long_plan({**PLAN, "tp2": 109})[0])
 
     def test_stop_first_when_stop_and_tp1_same_bar(self):
-        result = simulate_long_trade(PLAN, candle(0, hi=112, lo=89), pd.DataFrame())
+        robust_plan = {**PLAN, "tp1": 112.0, "tp2": 122.0}
+        result = simulate_long_trade(robust_plan, candle(0, hi=113, lo=89), pd.DataFrame())
         self.assertEqual(result["outcome"], "SL")
         self.assertLess(result["realized_r"], -1.0)  # adverse exit slippage + fees
 
@@ -72,12 +73,13 @@ class HistoricalRouteEngineTests(unittest.TestCase):
         self.assertAlmostEqual(result["realized_r"], 0.6)
 
     def test_fee_and_slippage_reduce_return(self):
+        robust_plan = {**PLAN, "tp1": 112.0, "tp2": 122.0}
         zero = simulate_long_trade(
-            PLAN, candle(0, hi=125, lo=95), pd.DataFrame(),
+            robust_plan, candle(0, hi=125, lo=95), pd.DataFrame(),
             cost_model=CostModel(0, 0),
         )
         costs = simulate_long_trade(
-            PLAN, candle(0, hi=125, lo=95), pd.DataFrame(),
+            robust_plan, candle(0, hi=125, lo=95), pd.DataFrame(),
             cost_model=CostModel(10, 5),
         )
         self.assertLess(costs["realized_r"], zero["realized_r"])
