@@ -32,12 +32,12 @@ jobs:
           python-version: "3.12"
 
       - name: Install scanner dependency
-        run: python -m pip install --upgrade requests pandas
+        run: python -m pip install --upgrade requests pandas numpy
 
       - name: Run deterministic tests
-        run: python -m unittest -v test_market_scanner_v4.py test_v4_multi_symbol_adapter.py
+        run: python -m unittest -v test_market_scanner_v4.py test_v4_multi_symbol_adapter.py test_v4_bitpin_data.py
 
-      - name: Run read-only market scanner
+      - name: Run live Bitpin BTC/IRT V3.14 smoke test (read-only)\n        run: python v4_bitpin_v314_smoke.py --symbol BTC_IRT --limit 500 --output bitpin_v314_smoke.json\n\n      - name: Run read-only market scanner
         env:
           SCANNER_LIMIT: ${{ github.event.inputs.limit || '10' }}
         run: |
@@ -50,5 +50,5 @@ jobs:
           name: v4-market-scanner-${{ github.run_number }}
           path: |
             market_scanner.json
-            market_scanner.md
+            market_scanner.md\n            bitpin_v314_smoke.json
           retention-days: 30
