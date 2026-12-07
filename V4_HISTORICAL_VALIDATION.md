@@ -117,3 +117,31 @@ The V4 research runner intentionally does not reuse that signal-timing loop. It 
 The legacy backtest also applies one global active-trade lock, whereas V4 route diagnostics use independent cooldowns per route and permit cross-route overlap. Therefore route-level V4 R statistics are not directly comparable to the legacy combined trade sequence or portfolio drawdown. A later combined-portfolio simulation must define one shared capital/equity path and a conflict/priority rule for simultaneous route signals.
 
 The legacy file contains two definitions of `evaluate_signal`; the later definition overrides the earlier one at runtime. This is a maintainability hazard and should be cleaned up only in a separately reviewed change, not silently inside the V3.14 analyzer.
+
+
+## Stage 3 — auditable Bitpin history ingestion
+
+A V4-only data source, `v4_bitpin_history.py`, now fetches public OHLCV history independently of the legacy `backtest_v314.py` module. The V3.14 backtest source and analyzer logic remain unchanged.
+
+The retrieval layer:
+- Uses the documented maximum of 10,000 candles per request and non-overlapping inclusive time windows.
+- Records every request window, including windows that return no rows.
+- Counts raw rows, parsed rows, malformed rows, out-of-window rows, and duplicate timestamps before deduplication.
+- Fails closed if a response exceeds the requested safety cap or cannot be interpreted.
+- Does not use authentication, wallet endpoints, or order endpoints.
+
+The historical runner now includes per-timeframe fetch diagnostics alongside normalized-data diagnostics:
+- API request count and empty-window count;
+- raw duplicate and invalid-row counts;
+- out-of-window row count;
+- non-grid timestamps and irregular intervals;
+- gap count and estimated missing candles;
+- normalized Snapshot CSVs, SHA-256 hashes, and the same-window BTC/IRT buy-and-hold benchmark.
+
+The estimate of missing candles is now limited to gaps whose timestamp delta is an exact multiple of the timeframe. Irregular intervals are reported separately instead of being silently folded into that estimate.
+
+A new deterministic test module, `test_v4_bitpin_history.py`, covers window boundaries, empty responses, raw duplicates, malformed rows, out-of-window rows, and fail-closed behavior when the response exceeds the configured maximum.
+
+### Important limitation
+
+The earlier historical artifacts did not preserve raw API responses or per-request diagnostics. Therefore their reported 5m gaps cannot be attributed retrospectively to Bitpin itself, the API query windows, or the old ingestion/normalization process. A fresh run on this branch is required to distinguish these causes. No strategy-performance conclusion is accepted until that fresh artifact is reviewed.
