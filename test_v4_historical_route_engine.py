@@ -124,6 +124,8 @@ class HistoricalRouteEngineTests(unittest.TestCase):
         self.assertEqual(stats["trades_resolved"], 2)
         self.assertAlmostEqual(stats["net_r"], 0.5)
         self.assertAlmostEqual(stats["win_rate_pct"], 50.0)
+        self.assertEqual(stats["sample_size_warning"], "LOW_SAMPLE_LT_30")
+        self.assertEqual(len(stats["win_rate_95ci_pct"]), 2)
         report = build_report(trades)
         self.assertEqual(report["routes"]["BREAKOUT"]["trades_total"], 3)
 
