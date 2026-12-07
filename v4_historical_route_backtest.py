@@ -70,6 +70,20 @@ def main():
     cache = {tf: {"timestamp": None, "result": None} for tf in ("15m", "1h")}
     active_until = {route: None for route in ("BREAKOUT", "RETEST", "PULLBACK")}
     trades, rejected = [], {}
+    data_quality = {}
+    for tf, frame in frames.items():
+        step = TIMEFRAMES[tf]
+        diffs = frame["timestamp"].diff().dropna()
+        data_quality[tf] = {
+            "rows": int(len(frame)),
+            "first_timestamp": int(frame["timestamp"].iloc[0]),
+            "last_timestamp": int(frame["timestamp"].iloc[-1]),
+            "expected_interval_seconds": step,
+            "gap_count": int((diffs != step).sum()),
+            "missing_candle_estimate": int(sum(max(0, int(delta // step) - 1) for delta in diffs)),
+            "duplicate_timestamps_after_normalization": 0,
+        }
+    entry_gap_skips = 0
     for i, row in base.iterrows():
         decision_ts = int(row["timestamp"]) + TIMEFRAMES["5m"]
         if decision_ts < start_ts or decision_ts > end_ts:
@@ -87,6 +101,9 @@ def main():
                 continue
             next_index = base["timestamp"].searchsorted(decision_ts, side="left")
             if next_index >= len(base):
+                continue
+            if int(base.iloc[next_index]["timestamp"]) != decision_ts:
+                entry_gap_skips += 1
                 continue
             entry_row = base.iloc[next_index].to_dict()
             future = base.iloc[next_index + 1:next_index + args.max_holding_bars]
@@ -130,6 +147,9 @@ def main():
         "execution_enabled": False,
         "position_sizing_performed": False,
         "rejected": rejected,
+        "data_quality": data_quality,
+        "entry_skipped_due_to_missing_next_5m_candle": entry_gap_skips,
+        "data_quality_warning": any(v["gap_count"] > 0 for v in data_quality.values()),
     })
     pd.DataFrame(trades).to_csv(args.output, index=False)
     with open(args.report, "w", encoding="utf-8") as handle:
