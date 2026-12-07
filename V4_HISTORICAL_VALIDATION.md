@@ -30,7 +30,7 @@ These are audit findings, not proof that every historical result is wrong. They 
 - Multi-timeframe alignment selects only fully closed 5m/15m/1h candles.
 - The assumed market entry candle is the first 5m candle opening at/after the decision instant.
 
-The timestamp convention must be confirmed against Bitpin's documented/API behavior and a captured live response before using the harness for a performance claim.
+Timestamp convention: Bitpin's published API contract describes candle `ts` as the candle OPEN time in seconds (see [Bitpin API contract notes](https://github.com/Erfouni/bitpin-ai-connector/blob/main/docs/api-contract.md)). The harness therefore defaults to `timestamp_kind="open"`. Before a performance claim, the first downloaded raw payload will still be retained and checked for timestamp cadence and alignment against the API response.
 
 ## Stage 2 requirements (not yet implemented)
 
