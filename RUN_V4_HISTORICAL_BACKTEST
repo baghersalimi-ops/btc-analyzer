@@ -2,3 +2,5 @@ One-time trigger for the first BTC_IRT 60-day V4 historical route validation run
 Default assumptions: fee 10 bps/side, adverse slippage 5 bps/side, max holding 288 five-minute bars.
 
 Corrected rerun after candle-gap and actual-fill risk audit. Code commit: 484d6d8987290a80e42764ba98b136f09fe57504.
+
+Audited ingestion rerun: raw request windows, empty windows, malformed rows, raw duplicates, and normalized data coverage.
