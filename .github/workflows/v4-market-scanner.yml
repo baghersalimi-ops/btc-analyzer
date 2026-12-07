@@ -1,0 +1,51 @@
+name: V4 Multi-Venue Market Scanner
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Top symbols per venue/market type"
+        required: false
+        default: "10"
+  schedule:
+    - cron: "17 */4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout V4 scanner branch
+        uses: actions/checkout@v4
+        with:
+          ref: v4-market-scanner-foundation
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install scanner dependency
+        run: python -m pip install --upgrade requests
+
+      - name: Run deterministic tests
+        run: python -m unittest -v test_market_scanner_v4.py
+
+      - name: Run read-only market scanner
+        env:
+          SCANNER_LIMIT: ${{ github.event.inputs.limit || '10' }}
+        run: |
+          python market_scanner_v4.py --limit "$SCANNER_LIMIT" \
+            --json market_scanner.json --markdown market_scanner.md
+
+      - name: Upload scanner report
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-market-scanner-${{ github.run_number }}
+          path: |
+            market_scanner.json
+            market_scanner.md
+          retention-days: 30
