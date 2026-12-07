@@ -52,7 +52,7 @@ class HistoricalRouteEngineTests(unittest.TestCase):
 
     def test_gap_invalid_entry_is_rejected(self):
         result = simulate_long_trade(PLAN, candle(0, op=111), pd.DataFrame())
-        self.assertEqual(result["outcome"], "GAP_INVALID")
+        self.assertEqual(result["outcome"], "ENTRY_REJECTED_PRICE_OUTSIDE_PLAN")
         self.assertIsNone(result["realized_r"])
 
     def test_censored_trade_not_counted_as_resolved(self):
@@ -129,8 +129,9 @@ class HistoricalRouteEngineTests(unittest.TestCase):
             PLAN, candle(0, op=105), pd.DataFrame(),
             cost_model=CostModel(0, 0),
         )
-        self.assertEqual(result["outcome"], "GAP_INVALID")
+        self.assertEqual(result["outcome"], "ENTRY_REJECTED_TP1_BELOW_1R")
         self.assertIn("BELOW 1R", result["reason"])
+        self.assertAlmostEqual(result["actual_tp1_rr"], 5.0 / 15.0)
 
     def test_bars_held_counts_until_exit_not_full_horizon(self):
         result = simulate_long_trade(
@@ -157,6 +158,8 @@ class HistoricalRouteEngineTests(unittest.TestCase):
         report = build_report(trades)
         self.assertEqual(report["routes"]["BREAKOUT"]["trades_total"], 3)
         self.assertEqual(report["routes"]["BREAKOUT"]["entry_filled_count"], 3)
+        self.assertEqual(report["routes"]["BREAKOUT"]["trades_rejected"], 0)
+        self.assertEqual(report["routes"]["BREAKOUT"]["trades_unresolved"], 3)
         self.assertEqual(report["routes"]["BREAKOUT"]["outcome_counts"], {"UNKNOWN": 3})
 
 
