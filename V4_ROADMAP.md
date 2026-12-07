@@ -79,7 +79,11 @@ V4 is intended to add the following capabilities around the V3.14 engine, not re
 - Keep position sizing and execution disabled in the adapter.
 - Expose the existing V3.14 directional SHORT candidate separately; do not treat it as a route-approved short until a dedicated short route and short trade-plan tests exist.
 - Extend CI to run both scanner and adapter regression tests.
-- Next: add venue-specific candle fetchers (Bitpin, Binance, Bybit) and prove the same BTC/IRT V3.14 baseline is reproduced through the adapter before expanding the symbol universe.
+- Add `v4_bitpin_data.py` for public Bitpin OHLCV retrieval using `/api/v1/mkt/candles/`, preserving the venue and market labels.
+- Add `analyze_bitpin_symbol()` to connect the four Bitpin candle sets to the isolated V3.14 adapter.
+- Add deterministic tests for Bitpin response envelopes, row normalization, sorting, deduplication, timeframe/limit validation, and source labels.
+- Add a live, read-only BTC_IRT smoke test to GitHub Actions; it checks actual endpoint availability and runs the unchanged V3.14 analysis pipeline.
+- Next: compare the adapter's BTC_IRT outputs against a direct V3.14 reference run on identical candle snapshots, then add Binance / Bybit candle clients.
 
 ### Phase 3 — Report generation
 - Market overview, per-timeframe summary, per-route status, trade plan, expiry, invalidation, and chart snapshot.
