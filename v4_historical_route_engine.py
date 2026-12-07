@@ -209,6 +209,17 @@ def simulate_long_trade(
                 outcome, outcome_ts = "TP2_HIT", ts
                 break
 
+    if outcome == "DATA_GAP":
+        return {
+            "outcome": "DATA_GAP",
+            "outcome_timestamp": None,
+            "realized_r": None,
+            "entry_fill": entry_fill,
+            "partial_realized_gross_r": pnl / risk,
+            "bars_held": bars_processed,
+            "reason": "MISSING 5M CANDLE BEFORE TRADE RESOLUTION",
+        }
+
     if outcome == "CENSORED":
         # If full horizon exists, mark the residual position at the last close.
         if len(bars) >= max_holding_bars:
@@ -241,7 +252,7 @@ def simulate_long_trade(
         "gross_r": gross_r,
         "cost_r": cost_r,
         "entry_fill": entry_fill,
-        "bars_held": len(bars),
+        "bars_held": bars_processed,
         "management": "50pct_TP1_then_50pct_TP2_or_BE",
     }
 
