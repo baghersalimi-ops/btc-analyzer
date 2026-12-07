@@ -170,6 +170,12 @@ def bitpin_scan() -> list[dict]:
         change = first_value(ticker, (
             "change_24h_pct", "priceChangePercent", "change_percent", "percentage",
         ))
+        if change is None:
+            daily_delta = as_signed_float(ticker.get("daily_change_price"))
+            last_value = as_float(last)
+            previous = last_value - daily_delta if last_value is not None and daily_delta is not None else None
+            if previous is not None and previous > 0:
+                change = daily_delta / previous * 100.0
         # Only accept clearly active/trading markets. Unknown state is retained
         # but flagged, not silently treated as tradable.
         output.append(normalize_record(
