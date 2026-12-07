@@ -225,7 +225,7 @@ def simulate_long_trade(
         "gross_r": gross_r,
         "cost_r": cost_r,
         "entry_fill": entry_fill,
-        "bars_held": int(bars.index.max()) + 1,
+        "bars_held": len(bars),
         "management": "50pct_TP1_then_50pct_TP2_or_BE",
     }
 
