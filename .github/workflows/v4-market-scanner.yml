@@ -19,7 +19,7 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout V4 scanner branch
         uses: actions/checkout@v4
@@ -37,8 +37,11 @@ jobs:
       - name: Run deterministic tests
         run: python -m unittest -v test_market_scanner_v4.py test_v4_multi_symbol_adapter.py test_v4_bitpin_data.py
 
-      - name: Run live Bitpin BTC/IRT V3.14 smoke test (read-only)
-        run: python v4_bitpin_v314_smoke.py --symbol BTC_IRT --limit 500 --output bitpin_v314_smoke.json
+      - name: Run single-snapshot Bitpin V3.14 parity gate (read-only)
+        run: |
+          python v4_bitpin_parity.py --symbol BTC_IRT --limit 500 \
+            --report bitpin_parity_report.json \
+            --snapshot bitpin_candle_snapshot.json
 
       - name: Run read-only market scanner
         env:
@@ -47,12 +50,13 @@ jobs:
           python market_scanner_v4.py --limit "$SCANNER_LIMIT" \
             --json market_scanner.json --markdown market_scanner.md
 
-      - name: Upload scanner report
+      - name: Upload scanner and parity evidence
         uses: actions/upload-artifact@v4
         with:
           name: v4-market-scanner-${{ github.run_number }}
           path: |
             market_scanner.json
             market_scanner.md
-            bitpin_v314_smoke.json
+            bitpin_parity_report.json
+            bitpin_candle_snapshot.json
           retention-days: 30
