@@ -32,10 +32,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install scanner dependency
-        run: python -m pip install --upgrade requests
+        run: python -m pip install --upgrade requests pandas
 
       - name: Run deterministic tests
-        run: python -m unittest -v test_market_scanner_v4.py
+        run: python -m unittest -v test_market_scanner_v4.py test_v4_multi_symbol_adapter.py
 
       - name: Run read-only market scanner
         env:
