@@ -55,9 +55,10 @@ jobs:
           python -m unittest -v \
             test_v4_historical_validation.py \
             test_v4_historical_route_engine.py  \
-            test_v4_bitpin_history.py
+            test_v4_bitpin_history.py \
+            test_v4_binance_history.py
 
-      - name: Run BTC/IRT historical route evaluation
+      - name: Run historical route evaluation
         env:
           DAYS: ${{ github.event.inputs.days || '60' }}
           FEE_BPS: ${{ github.event.inputs.fee_bps || '10' }}
@@ -65,6 +66,8 @@ jobs:
           MAX_HOLDING_BARS: ${{ github.event.inputs.max_holding_bars || '288' }}
         run: |
           python v4_historical_route_backtest.py \
+            --venue BINANCE_SPOT \
+            --symbol BTCUSDT \
             --days "$DAYS" \
             --fee-bps "$FEE_BPS" \
             --slippage-bps "$SLIPPAGE_BPS" \
@@ -76,7 +79,7 @@ jobs:
       - name: Upload historical research evidence
         uses: actions/upload-artifact@v4
         with:
-          name: v4-historical-route-validation-${{ github.run_number }}
+          name: v4-binance-btcusdt-historical-validation-${{ github.run_number }}
           path: |
             v4_historical_trades.csv
             v4_historical_report.json
