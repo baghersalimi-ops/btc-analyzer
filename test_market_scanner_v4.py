@@ -1,5 +1,5 @@
 import unittest
-from market_scanner_v4 import canonical_symbol, normalize_record, rank_records, unwrap_list
+from market_scanner_v4 import canonical_symbol, normalize_record, okx_quote_turnover, rank_records, unwrap_list
 
 
 class ScannerTests(unittest.TestCase):
@@ -11,6 +11,10 @@ class ScannerTests(unittest.TestCase):
     def test_bitpin_symbol_spellings_match(self):
         self.assertEqual(canonical_symbol("btc/irt"), "BTC_IRT")
         self.assertEqual(canonical_symbol("BTC_IRT"), "BTC_IRT")
+
+    def test_okx_base_volume_to_quote_turnover(self):
+        self.assertEqual(okx_quote_turnover("2.5", "40000"), 100000.0)
+        self.assertIsNone(okx_quote_turnover(None, "40000"))
 
     def test_normalize_bybit_fraction_change(self):
         row = normalize_record("BYBIT", "LINEAR_PERPETUAL", "BTCUSDT",
