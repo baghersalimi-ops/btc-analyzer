@@ -26,6 +26,8 @@ BITPIN_BASE = "https://api.bitpin.org"
 BINANCE_BASE = "https://data-api.binance.vision"
 BYBIT_BASE = "https://api.bybit.com"
 BINANCE_FUTURES_BASE = "https://fapi.binance.com"
+OKX_BASE = "https://www.okx.com"
+BITPIN_DIAGNOSTICS: dict[str, Any] = {}
 
 
 def get_json(url: str, params: dict | None = None) -> Any:
@@ -137,12 +139,15 @@ def bitpin_scan() -> list[dict]:
             ticker_by_symbol[canonical_symbol(symbol)] = ticker
 
     output = []
+    matched_tickers = 0
     for market in markets:
         symbol = first_value(market, ("symbol", "market", "code", "name"))
         if not symbol:
             continue
         symbol = canonical_symbol(symbol)
         ticker = ticker_by_symbol.get(symbol, {})
+        if ticker:
+            matched_tickers += 1
         status_raw = first_value(market, ("status", "state", "is_active", "active", "tradable"))
         status = str(status_raw if status_raw is not None else "UNKNOWN").upper()
 
@@ -165,6 +170,15 @@ def bitpin_scan() -> list[dict]:
             "BITPIN", "SPOT", symbol, last, qvol, change, status, str(quote).upper() if quote else None
         ))
         output[-1]["base"] = base
+    BITPIN_DIAGNOSTICS.clear()
+    BITPIN_DIAGNOSTICS.update({
+        "market_records": len(markets),
+        "ticker_records": len(tickers),
+        "matched_tickers": matched_tickers,
+        "sample_ticker_fields": sorted(list(tickers[0].keys())) if tickers else [],
+        "recognized_quote_turnover": sum(1 for row in output if row["quote_volume_24h"] is not None),
+        "recognized_24h_change": sum(1 for row in output if row["change_24h_pct"] is not None),
+    })
     return output
 
 
@@ -211,6 +225,37 @@ def binance_futures_scan() -> list[dict]:
         ))
         output[-1]["base"] = market.get("baseAsset")
         output[-1]["contract_type"] = market.get("contractType")
+    return output
+
+
+def okx_swap_scan() -> list[dict]:
+    """OKX USDT-settled perpetual swaps; public data, independent venue."""
+    instruments_payload = get_json(f"{OKX_BASE}/api/v5/public/instruments", {"instType": "SWAP"})
+    ticker_payload = get_json(f"{OKX_BASE}/api/v5/market/tickers", {"instType": "SWAP"})
+    instruments = instruments_payload.get("data", []) if isinstance(instruments_payload, dict) else []
+    tickers = ticker_payload.get("data", []) if isinstance(ticker_payload, dict) else []
+    ticker_by_symbol = {str(x.get("instId", "")).upper(): x for x in tickers}
+    output = []
+    for market in instruments:
+        if not isinstance(market, dict):
+            continue
+        symbol = str(market.get("instId", "")).upper()
+        if market.get("state") != "live" or not symbol.endswith("-USDT-SWAP"):
+            continue
+        ticker = ticker_by_symbol.get(symbol, {})
+        last = as_float(ticker.get("last"))
+        base_volume = as_float(ticker.get("volCcy24h"))
+        quote_turnover = base_volume * last if base_volume is not None and last is not None else None
+        open_24h = as_float(ticker.get("open24h"))
+        change_pct = ((last / open_24h) - 1.0) * 100.0 if last and open_24h else None
+        output.append(normalize_record(
+            "OKX", "USDT_PERPETUAL_SWAP", symbol, last, quote_turnover,
+            change_pct, market.get("state", "UNKNOWN"), "USDT"
+        ))
+        output[-1]["base"] = market.get("baseCcy")
+        output[-1]["base_volume_24h"] = base_volume
+        output[-1]["volume_conversion"] = "volCcy24h (base units) × last price (USDT)"
+        output[-1]["source_timestamp_ms"] = ticker.get("ts")
     return output
 
 
@@ -296,7 +341,7 @@ def rank_records(records: list[dict], limit: int = 10) -> tuple[list[dict], list
 def build_report(limit: int = 10) -> dict:
     sources = {}
     all_records = []
-    for name, function in (("BITPIN", bitpin_scan), ("BINANCE_SPOT", binance_scan), ("BINANCE_USDM", binance_futures_scan), ("BYBIT", bybit_scan)):
+    for name, function in (("BITPIN", bitpin_scan), ("BINANCE_SPOT", binance_scan), ("BINANCE_USDM", binance_futures_scan), ("OKX_SWAP", okx_swap_scan), ("BYBIT", bybit_scan)):
         try:
             rows = function()
             sources[name] = {"status": "OK", "markets_seen": len(rows)}
@@ -317,6 +362,7 @@ def build_report(limit: int = 10) -> dict:
             "It is not a directional signal, profitability estimate, or execution recommendation."
         ),
         "sources": sources,
+        "bitpin_schema_diagnostics": dict(BITPIN_DIAGNOSTICS),
         "ranked_watchlist": ranked,
         "unranked_missing_quote_volume": {"counts_by_market": unranked_summary, "sample": unranked[:10]},
         "counts": {
