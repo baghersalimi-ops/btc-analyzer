@@ -103,6 +103,32 @@ def _trade_plan_for_route(route: str, entry_state: dict,
     return None
 
 
+def analyze_bitpin_symbol(
+    symbol: str = "BTC_IRT",
+    limit: int = 500,
+    engine: Any | None = None,
+    session: Any = None,
+) -> dict:
+    """Fetch Bitpin's four public candle sets and run the unchanged V3.14 adapter."""
+    from v4_bitpin_data import fetch_bitpin_symbol
+
+    kwargs = {"symbol": symbol, "limit": limit}
+    if session is not None:
+        kwargs["session"] = session
+    market_data = fetch_bitpin_symbol(**kwargs)
+    result = analyze_symbol_candles(
+        symbol=market_data["symbol"],
+        venue=market_data["venue"],
+        market_type=market_data["market_type"],
+        candles_by_timeframe=market_data["timeframes"],
+        engine=engine,
+    )
+    result["data_source"] = market_data["source"]
+    result["quote_currency"] = market_data["quote_currency"]
+    result["candle_counts"] = market_data["candle_counts"]
+    return result
+
+
 def analyze_symbol_candles(
     symbol: str,
     venue: str,
