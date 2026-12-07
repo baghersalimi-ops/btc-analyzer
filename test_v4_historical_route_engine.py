@@ -9,6 +9,7 @@ from v4_historical_route_engine import (
     route_statistics,
     simulate_long_trade,
     valid_long_plan,
+    generate_route_candidates,
 )
 
 
@@ -80,6 +81,37 @@ class HistoricalRouteEngineTests(unittest.TestCase):
             cost_model=CostModel(10, 5),
         )
         self.assertLess(costs["realized_r"], zero["realized_r"])
+
+
+    def test_all_three_routes_are_generated_independently(self):
+        class Engine:
+            @staticmethod
+            def multi_tf_breakout_confirmation(_):
+                return {"status": "MULTI-TF BREAKOUT CONFIRMED"}
+            @staticmethod
+            def retest_trade_plan_engine(_):
+                return {"state": "RETEST ENTRY READY", **PLAN}
+            @staticmethod
+            def pullback_trade_plan_engine(_):
+                return {"state": "PULLBACK ENTRY READY", **PLAN}
+
+        results = {
+            "5m": {
+                "breakout": "VALID BREAKOUT",
+                "next_tp1_status": "CLEAR",
+                "smart_tp1_source": "CLEAR",
+                "rsi": 60,
+                "entry_quality": "GOOD",
+                "price": 100,
+                "long_sl": 90,
+                "smart_tp1": 110,
+                "smart_tp2": 120,
+            },
+            "15m": {"trend": "BULLISH"},
+            "1h": {"trend": "BULLISH"},
+        }
+        candidates = generate_route_candidates(results, Engine)
+        self.assertEqual(set(candidates), {"BREAKOUT", "RETEST", "PULLBACK"})
 
     def test_statistics(self):
         trades = [
