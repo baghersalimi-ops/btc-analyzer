@@ -6,6 +6,7 @@ class ScannerTests(unittest.TestCase):
     def test_unwrap_common_envelopes(self):
         self.assertEqual(unwrap_list({"results": [{"symbol": "BTC"}]}), [{"symbol": "BTC"}])
         self.assertEqual(unwrap_list({"data": {"list": [{"symbol": "ETH"}]}}), [{"symbol": "ETH"}])
+        self.assertEqual(unwrap_list({"BTC_USDT": {"price": "1"}}), [{"price": "1", "symbol": "BTC_USDT"}])
 
     def test_normalize_bybit_fraction_change(self):
         row = normalize_record("BYBIT", "LINEAR_PERPETUAL", "BTCUSDT",
@@ -13,6 +14,10 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(row["last_price"], 65000.0)
         self.assertEqual(row["quote_volume_24h"], 1000000.0)
         self.assertEqual(row["change_24h_pct"], 0.025)
+
+    def test_negative_change_is_preserved(self):
+        row = normalize_record("BINANCE", "SPOT", "BTCUSDT", "65000", "1000000", "-2.5", "TRADING", "USDT")
+        self.assertEqual(row["change_24h_pct"], -2.5)
 
     def test_rank_separately_by_venue(self):
         rows = [
