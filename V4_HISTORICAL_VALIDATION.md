@@ -47,3 +47,40 @@ Timestamp convention: Bitpin's published API contract describes candle `ts` as t
 ## Acceptance boundary
 
 Stage 1 only tests timestamp alignment. It does not backtest route profitability and must not be described as proof of a trading edge.
+
+
+## Stage 2 implementation (independent route evaluator)
+
+Added:
+
+- `v4_historical_route_engine.py`: independent Breakout/Retest/Pullback candidate generation, long-plan validation, next-open execution simulation, explicit fees/slippage, conservative intrabar resolution, route statistics and JSON report builder.
+- `v4_historical_route_backtest.py`: BTC/IRT Bitpin history runner using closed 5m/15m/1h candles and the frozen V3.14 analysis functions.
+- `test_v4_historical_route_engine.py`: deterministic simulation and independent-route tests.
+
+Execution model:
+
+- Signal is computed at the close of a 5m candle using only fully closed 5m/15m/1h candles.
+- Entry is the next 5m candle open plus adverse entry slippage. If the fill is not strictly between SL and TP1, the candidate is rejected as `GAP_INVALID`.
+- 50% is sold at TP1; the remaining 50% targets TP2 with breakeven protection.
+- Before TP1, a candle touching both SL and TP1 is resolved stop-first.
+- After TP1, a candle touching both breakeven and TP2 is resolved breakeven-first.
+- Fees and slippage are explicit per-side basis-point inputs. Defaults are 10 bps fee and 5 bps slippage per side; these are research assumptions, not verified Bitpin fee-tier values.
+- Each route has its own cooldown until its previous simulated trade resolves. Different routes may overlap; this intentionally creates independent route-level samples and must not be interpreted as a single portfolio equity curve.
+- Shorts, leverage, wallet access, sizing and order execution remain disabled.
+
+Run locally or in a manually dispatched research environment:
+
+```bash
+python v4_historical_route_backtest.py --days 60 --fee-bps 10 --slippage-bps 5
+```
+
+The runner writes a per-trade CSV and a route-level JSON report. Censored trades without a full evaluation horizon are excluded from realized-R metrics and counted as unresolved. The default 288-bar horizon is 24 hours on 5m candles.
+
+## Stage 2 limitations / acceptance boundary
+
+- This runner is a research harness, not a claim of profitability. Its first live historical run still needs review of downloaded candle coverage, duplicates/gaps, API pagination, timestamp cadence, and fee assumptions.
+- V3.14 plan levels are calculated at signal close, but actual entry is shifted to the next candle open; the stop/targets remain the engine's original absolute levels. A gap that invalidates the plan is rejected rather than silently repriced.
+- Same-candle OHLC data cannot reveal exact intrabar path. Conservative stop-first / breakeven-first rules reduce optimism but do not recover true tick order.
+- Route overlap is allowed between different routes; therefore route metrics are independent strategy diagnostics, not additive portfolio returns.
+- The current implementation is long-only because the V3.14 route arbiter and validated trade plans are long-oriented.
+- No parameter optimization is performed. Any future tuning must be isolated to an in-sample period and reported on a later chronological out-of-sample period.
