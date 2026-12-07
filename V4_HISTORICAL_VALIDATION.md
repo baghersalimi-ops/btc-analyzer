@@ -84,3 +84,17 @@ The runner writes a per-trade CSV and a route-level JSON report. Censored trades
 - Route overlap is allowed between different routes; therefore route metrics are independent strategy diagnostics, not additive portfolio returns.
 - The current implementation is long-only because the V3.14 route arbiter and validated trade plans are long-oriented.
 - No parameter optimization is performed. Any future tuning must be isolated to an in-sample period and reported on a later chronological out-of-sample period.
+
+
+## Audit hardening after first runner inspection
+
+The research runner was tightened before accepting any performance result:
+
+- A signal is entered only if a 5m candle exists at the exact next-candle timestamp. The runner no longer silently enters several candles late after a data gap.
+- The realized fill must preserve at least 1R to TP1 after adverse entry slippage; otherwise the candidate is classified as `GAP_INVALID`.
+- A missing 5m candle during an open simulated trade marks the trade `DATA_GAP` and unresolved; it is not assigned an optimistic outcome.
+- Holding duration counts bars actually processed through the exit, not the full maximum horizon.
+- The report includes per-timeframe candle counts, timestamp range, expected interval, gap counts and estimated missing-candle counts.
+- Data-quality gaps and skipped next-candle entries must be reviewed before performance metrics are interpreted.
+
+These controls were added after code review. The first historical run started before these corrections and must be treated as diagnostic only; the corrected run is the one eligible for review.
