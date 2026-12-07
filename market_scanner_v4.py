@@ -125,6 +125,12 @@ def _fraction_to_percent(value: Any) -> float | None:
     return None if number is None else number * 100.0
 
 
+def okx_quote_turnover(base_volume: Any, last_price: Any) -> float | None:
+    volume = as_float(base_volume)
+    price = as_float(last_price)
+    return volume * price if volume is not None and price is not None else None
+
+
 def bitpin_scan() -> list[dict]:
     """Bitpin public spot markets. Unknown quote-volume schemas stay unranked."""
     markets_payload = get_json(f"{BITPIN_BASE}/api/v1/mkt/markets/")
@@ -245,7 +251,7 @@ def okx_swap_scan() -> list[dict]:
         ticker = ticker_by_symbol.get(symbol, {})
         last = as_float(ticker.get("last"))
         base_volume = as_float(ticker.get("volCcy24h"))
-        quote_turnover = base_volume * last if base_volume is not None and last is not None else None
+        quote_turnover = okx_quote_turnover(base_volume, last)
         open_24h = as_float(ticker.get("open24h"))
         change_pct = ((last / open_24h) - 1.0) * 100.0 if last and open_24h else None
         output.append(normalize_record(
