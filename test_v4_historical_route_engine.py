@@ -156,6 +156,8 @@ class HistoricalRouteEngineTests(unittest.TestCase):
         self.assertEqual(len(stats["win_rate_95ci_pct"]), 2)
         report = build_report(trades)
         self.assertEqual(report["routes"]["BREAKOUT"]["trades_total"], 3)
+        self.assertEqual(report["routes"]["BREAKOUT"]["entry_filled_count"], 3)
+        self.assertEqual(report["routes"]["BREAKOUT"]["outcome_counts"], {})
 
 
 if __name__ == "__main__":
