@@ -53,6 +53,8 @@ V4 is intended to add the following capabilities around the V3.14 engine, not re
 - Do not change V3.14 strategy behavior.
 
 ### Phase 1 — Market discovery and scanner contract
+
+- Latest scanner build includes separate Binance USD-M perpetual discovery and canonical Bitpin symbol joins.
 - Verify Bitpin markets/tickers response schemas and rate limits.
 - Define eligible quote currencies, tradability filters, liquidity filters, and symbol-universe size.
 - Build a read-only scanner with deterministic tests and explicit data-source labels.
