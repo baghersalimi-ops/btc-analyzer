@@ -1,5 +1,5 @@
 import unittest
-from market_scanner_v4 import canonical_symbol, normalize_record, okx_quote_turnover, rank_records, unwrap_list
+from market_scanner_v4 import canonical_symbol, is_okx_crypto_swap, normalize_record, okx_quote_turnover, rank_records, unwrap_list
 
 
 class ScannerTests(unittest.TestCase):
@@ -11,6 +11,10 @@ class ScannerTests(unittest.TestCase):
     def test_bitpin_symbol_spellings_match(self):
         self.assertEqual(canonical_symbol("btc/irt"), "BTC_IRT")
         self.assertEqual(canonical_symbol("BTC_IRT"), "BTC_IRT")
+
+    def test_okx_crypto_filter_excludes_tokenized_equities(self):
+        self.assertTrue(is_okx_crypto_swap({"instId": "BTC-USDT-SWAP", "state": "live", "instCategory": "1"}))
+        self.assertFalse(is_okx_crypto_swap({"instId": "SOXL-USDT-SWAP", "state": "live", "instCategory": "3"}))
 
     def test_okx_base_volume_to_quote_turnover(self):
         self.assertEqual(okx_quote_turnover("2.5", "40000"), 100000.0)
