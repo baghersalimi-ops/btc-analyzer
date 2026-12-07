@@ -121,7 +121,7 @@ def simulate_long_trade(
     stop, tp1, tp2 = (float(plan[k]) for k in ("stop_loss", "tp1", "tp2"))
     if not (entry_fill > stop and entry_fill < tp1):
         return {
-            "outcome": "GAP_INVALID",
+            "outcome": "ENTRY_REJECTED_PRICE_OUTSIDE_PLAN",
             "outcome_timestamp": int(entry_candle["timestamp"]),
             "realized_r": None,
             "entry_fill": entry_fill,
@@ -131,10 +131,15 @@ def simulate_long_trade(
     risk = entry_fill - stop
     if (tp1 - entry_fill) / risk < 1.0:
         return {
-            "outcome": "GAP_INVALID",
+            "outcome": "ENTRY_REJECTED_TP1_BELOW_1R",
             "outcome_timestamp": int(entry_candle["timestamp"]),
             "realized_r": None,
             "entry_fill": entry_fill,
+            "planned_entry": float(plan["entry"]),
+            "planned_risk": float(plan["entry"]) - stop,
+            "actual_risk": risk,
+            "tp1_reward_at_actual_fill": tp1 - entry_fill,
+            "actual_tp1_rr": (tp1 - entry_fill) / risk,
             "reason": "ACTUAL FILL REDUCES TP1 BELOW 1R",
         }
     bars = pd.concat(
@@ -283,7 +288,12 @@ def route_statistics(trades: Iterable[dict]) -> dict:
     return {
         "trades_total": len(trades),
         "trades_resolved": len(rows),
-        "trades_unresolved": sum(x.get("realized_r") is None for x in trades),
+        "trades_rejected": sum(str(x.get("outcome", "")).startswith("ENTRY_REJECTED_") for x in trades),
+        "trades_entered": sum(not str(x.get("outcome", "")).startswith("ENTRY_REJECTED_") for x in trades),
+        "trades_unresolved": sum(
+            x.get("realized_r") is None and not str(x.get("outcome", "")).startswith("ENTRY_REJECTED_")
+            for x in trades
+        ),
         "win_rate_pct": (len(wins) / len(rows) * 100.0) if rows else None,
         "win_rate_95ci_pct": _wilson_interval(len(wins), len(rows)),
         "sample_size_warning": "LOW_SAMPLE_LT_30" if len(rows) < 30 else None,
@@ -303,9 +313,7 @@ def build_report(trades: list[dict], *, metadata: dict | None = None) -> dict:
         for trade in route_trades:
             outcome = trade.get("outcome", "UNKNOWN")
             outcomes[outcome] = outcomes.get(outcome, 0) + 1
-        stats["entry_filled_count"] = sum(
-            trade.get("outcome") != "GAP_INVALID" for trade in route_trades
-        )
+        stats["entry_filled_count"] = stats["trades_entered"]
         stats["outcome_counts"] = outcomes
         # Keep JSON standards-compliant.
         if stats["profit_factor"] is not None and not math.isfinite(stats["profit_factor"]):
