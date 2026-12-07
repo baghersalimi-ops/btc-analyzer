@@ -11,7 +11,7 @@ on:
       days:
         description: "Historical window in days"
         required: true
-        default: "60"
+        default: "180"
         type: number
       fee_bps:
         description: "Fee per side in basis points"
@@ -60,7 +60,7 @@ jobs:
 
       - name: Run historical route evaluation
         env:
-          DAYS: ${{ github.event.inputs.days || '60' }}
+          DAYS: ${{ github.event.inputs.days || '180' }}
           FEE_BPS: ${{ github.event.inputs.fee_bps || '10' }}
           SLIPPAGE_BPS: ${{ github.event.inputs.slippage_bps || '5' }}
           MAX_HOLDING_BARS: ${{ github.event.inputs.max_holding_bars || '288' }}
