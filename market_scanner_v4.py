@@ -86,10 +86,12 @@ def normalize_record(venue: str, market_type: str, symbol: str,
 
 def _percent(value: Any) -> float | None:
     number = as_float(value)
-    if number is None:
-        return None
-    # Bybit returns decimal fraction (e.g. 0.012); Binance returns percent.
     return number
+
+
+def _fraction_to_percent(value: Any) -> float | None:
+    number = as_float(value)
+    return None if number is None else number * 100.0
 
 
 def bitpin_scan() -> list[dict]:
@@ -187,7 +189,7 @@ def bybit_scan() -> list[dict]:
         ticker = ticker_by_symbol.get(symbol, {})
         output.append(normalize_record(
             "BYBIT", "LINEAR_PERPETUAL", symbol, ticker.get("lastPrice"),
-            ticker.get("turnover24h"), ticker.get("price24hPcnt"),
+            ticker.get("turnover24h"), _fraction_to_percent(ticker.get("price24hPcnt")),
             market.get("status", "UNKNOWN"), market.get("quoteCoin")
         ))
         output[-1]["base"] = market.get("baseCoin")
