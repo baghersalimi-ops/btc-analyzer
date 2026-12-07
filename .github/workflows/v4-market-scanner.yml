@@ -35,7 +35,7 @@ jobs:
         run: python -m pip install --upgrade requests pandas numpy
 
       - name: Run deterministic tests
-        run: python -m unittest -v test_market_scanner_v4.py test_v4_multi_symbol_adapter.py test_v4_bitpin_data.py
+        run: python -m unittest -v test_market_scanner_v4.py test_v4_multi_symbol_adapter.py test_v4_bitpin_data.py test_v4_route_parity.py
 
       - name: Run single-snapshot Bitpin V3.14 parity gate (read-only)
         run: |
