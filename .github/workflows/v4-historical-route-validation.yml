@@ -67,7 +67,7 @@ jobs:
             test_v4_binance_history.py \
             test_v4_execution_cost_diagnostic.py \
             test_v4_execution_hypothesis_backtest.py \
-            test_v4_execution_hypothesis_runner.py
+            test_v4_execution_hypothesis_runner.py \\\n            test_v4_historical_route_backtest_compat.py
 
       - name: Run historical route evaluation
         env:
