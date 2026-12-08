@@ -6,3 +6,6 @@ Data source: Binance public Spot klines; independent of any user exchange accoun
 
 # Trigger independent Market / Limit / Conditional execution-hypothesis comparison; preserve frozen assumptions.
 rerun-optimized-2026-12-08-1237
+
+# Retry after heterogeneous CSV fieldnames fix
+rerun-csv-fix-2026-12-08-1745
