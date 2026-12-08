@@ -21,7 +21,20 @@ from v4_historical_route_engine import (
 )
 
 
-def analyze_at(decision_ts, frames, cache, timestamp_arrays):
+def analyze_at(decision_ts, frames, cache, timestamp_arrays=None):
+    # Backward compatibility for the independent execution-hypothesis runner,
+    # which calls this helper with the original three-argument signature.
+    # Cache the arrays once so the compatibility path does not rebuild them
+    # for every 5m decision candle.
+    if timestamp_arrays is None:
+        timestamp_arrays = cache.get("_timestamp_arrays")
+        if timestamp_arrays is None:
+            timestamp_arrays = {
+                tf: frame["timestamp"].to_numpy(dtype="int64", copy=False)
+                for tf, frame in frames.items()
+            }
+            cache["_timestamp_arrays"] = timestamp_arrays
+
     results = {}
     for tf in ("5m", "15m", "1h"):
         frame = frames[tf]
