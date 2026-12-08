@@ -15,3 +15,6 @@ rerun-analyze-at-compat-2026-12-08
 
 # Trigger after fixing workflow test command continuation
 rerun-workflow-command-fix-2026-12-08
+
+# Trigger after fixing compatibility regression test syntax
+rerun-compat-test-syntax-2026-12-08
