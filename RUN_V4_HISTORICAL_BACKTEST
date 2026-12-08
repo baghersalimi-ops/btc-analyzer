@@ -12,3 +12,6 @@ rerun-csv-fix-2026-12-08-1745
 
 # Retry after analyze_at timestamp-array compatibility fix
 rerun-analyze-at-compat-2026-12-08
+
+# Trigger after fixing workflow test command continuation
+rerun-workflow-command-fix-2026-12-08
