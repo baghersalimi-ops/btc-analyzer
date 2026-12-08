@@ -5,3 +5,4 @@ Data source: Binance public Spot klines; independent of any user exchange accoun
 # Re-run 180-day validation after correcting the unresolved-count test expectation
 
 # Trigger independent Market / Limit / Conditional execution-hypothesis comparison; preserve frozen assumptions.
+rerun-optimized-2026-12-08-1237
