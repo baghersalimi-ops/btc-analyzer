@@ -56,7 +56,7 @@ jobs:
             test_v4_historical_validation.py \
             test_v4_historical_route_engine.py  \
             test_v4_bitpin_history.py \
-            test_v4_binance_history.py
+            test_v4_binance_history.py \\\n            test_v4_execution_cost_diagnostic.py
 
       - name: Run historical route evaluation
         env:
@@ -76,6 +76,15 @@ jobs:
             --report v4_historical_report.json \
             --snapshot-dir v4_historical_snapshot
 
+      - name: Generate independent TP1 execution-cost diagnostic
+        run: |
+          python v4_execution_cost_diagnostic.py \
+            --trades v4_historical_trades.csv \
+            --snapshot v4_historical_snapshot/BTCUSDT_5m.csv \
+            --output-prefix v4_execution_cost_diagnostic \
+            --fee-bps-per-side "$FEE_BPS" \
+            --slippage-bps "0,1,2,3,5"
+
       - name: Upload historical research evidence
         uses: actions/upload-artifact@v4
         with:
@@ -83,5 +92,5 @@ jobs:
           path: |
             v4_historical_trades.csv
             v4_historical_report.json
-            v4_historical_snapshot/*.csv
+            v4_historical_snapshot/*.csv\n            v4_execution_cost_diagnostic.md\n            v4_execution_cost_diagnostic_details.csv\n            v4_execution_cost_diagnostic_summary.csv
           retention-days: 90
