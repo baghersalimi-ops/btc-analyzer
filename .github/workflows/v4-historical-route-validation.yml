@@ -50,6 +50,14 @@ jobs:
       - name: Install research dependencies
         run: python -m pip install --upgrade requests pandas numpy
 
+      - name: Install independent execution-hypothesis runner
+        run: |
+          unzip -o v4_execution_hypotheses_code.zip -d .
+          test -f v4_execution_hypothesis_runner.py
+          test -f v4_execution_hypothesis_backtest.py
+          test -f test_v4_execution_hypothesis_runner.py
+          test -f test_v4_execution_hypothesis_backtest.py
+
       - name: Run deterministic validation tests
         run: |
           python -m unittest -v \
@@ -57,7 +65,9 @@ jobs:
             test_v4_historical_route_engine.py \
             test_v4_bitpin_history.py \
             test_v4_binance_history.py \
-            test_v4_execution_cost_diagnostic.py
+            test_v4_execution_cost_diagnostic.py \
+            test_v4_execution_hypothesis_backtest.py \
+            test_v4_execution_hypothesis_runner.py
 
       - name: Run historical route evaluation
         env:
@@ -88,7 +98,38 @@ jobs:
             --fee-bps-per-side "$FEE_BPS" \
             --slippage-bps "0,1,2,3,5"
 
+      - name: Run independent 180-day execution-hypothesis comparison
+        run: |
+          python v4_execution_hypothesis_runner.py \
+            --snapshot-dir v4_historical_snapshot \
+            --symbol BTCUSDT \
+            --reference-trades v4_historical_trades.csv \
+            --output-prefix v4_execution_hypotheses_independent \
+            --fee-bps 10 \
+            --exit-slippage-bps 5 \
+            --market-entry-slippage-bps 5 \
+            --conditional-entry-slippage-bps 1 \
+            --limit-window-bars 3 \
+            --limit-penetration-bps 1 \
+            --conditional-max-deviation-bps 5 \
+            --max-holding-bars 288
+
+      - name: Enforce Market baseline reconciliation
+        run: |
+          python - <<'PY'
+          import json, sys
+          with open("v4_execution_hypotheses_independent_report.json", encoding="utf-8") as f:
+              report = json.load(f)
+          audit = report.get("market_baseline_reconciliation", {})
+          print(json.dumps(audit, indent=2, ensure_ascii=False))
+          if audit.get("all_match") is not True:
+              print("STOP: Market baseline does not exactly reconcile with reference backtest.")
+              sys.exit(1)
+          print("PASS: Market baseline exactly reconciles with the reference backtest.")
+          PY
+
       - name: Upload historical research evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: v4-binance-btcusdt-historical-validation-${{ github.run_number }}
@@ -99,4 +140,8 @@ jobs:
             v4_execution_cost_diagnostic.md
             v4_execution_cost_diagnostic_details.csv
             v4_execution_cost_diagnostic_summary.csv
+            v4_execution_hypotheses_independent_candidates.csv
+            v4_execution_hypotheses_independent_details.csv
+            v4_execution_hypotheses_independent_summary.csv
+            v4_execution_hypotheses_independent_report.json
           retention-days: 90
