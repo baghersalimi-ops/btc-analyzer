@@ -54,9 +54,10 @@ jobs:
         run: |
           python -m unittest -v \
             test_v4_historical_validation.py \
-            test_v4_historical_route_engine.py  \
+            test_v4_historical_route_engine.py \
             test_v4_bitpin_history.py \
-            test_v4_binance_history.py \\\n            test_v4_execution_cost_diagnostic.py
+            test_v4_binance_history.py \
+            test_v4_execution_cost_diagnostic.py
 
       - name: Run historical route evaluation
         env:
@@ -77,6 +78,8 @@ jobs:
             --snapshot-dir v4_historical_snapshot
 
       - name: Generate independent TP1 execution-cost diagnostic
+        env:
+          FEE_BPS: ${{ github.event.inputs.fee_bps || '10' }}
         run: |
           python v4_execution_cost_diagnostic.py \
             --trades v4_historical_trades.csv \
@@ -92,5 +95,8 @@ jobs:
           path: |
             v4_historical_trades.csv
             v4_historical_report.json
-            v4_historical_snapshot/*.csv\n            v4_execution_cost_diagnostic.md\n            v4_execution_cost_diagnostic_details.csv\n            v4_execution_cost_diagnostic_summary.csv
+            v4_historical_snapshot/*.csv
+            v4_execution_cost_diagnostic.md
+            v4_execution_cost_diagnostic_details.csv
+            v4_execution_cost_diagnostic_summary.csv
           retention-days: 90
