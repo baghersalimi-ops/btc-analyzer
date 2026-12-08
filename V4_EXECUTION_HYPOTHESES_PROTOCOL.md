@@ -74,3 +74,20 @@ The report must distinguish (a) candidate acceptance, (b) actual simulated fills
 ## Interpretation boundary
 
 This protocol does not authorize changes to V3.14 signal generation, TP1/TP2 geometry, the 1R threshold, or live execution. A higher fill count is not inherently better; only independently validated net outcomes and out-of-sample stability can support a later decision.
+
+
+## Critical correction to the preliminary comparison
+
+The first comparison used the 41-row candidate CSV from the Market baseline. That CSV already reflects the Market model's route cooldown decisions. It is suitable for a preliminary execution-mechanics diagnostic, but it is **not** a fair final comparison of three execution models because Limit and Conditional may have different active-order and cooldown states.
+
+The final runner must therefore:
+
+1. Generate one chronological stream of all valid V3.14 route plans from fully closed 5m/15m/1h candles, without applying any execution-model cooldown.
+2. Feed that identical raw signal stream to each execution model.
+3. Maintain a separate per-route cooldown and pending-order state for each model.
+4. For Market, preserve the original baseline cooldown semantics so the regenerated Market results can be reconciled candidate-by-candidate with the historical V4 trade CSV.
+5. For Limit, suppress same-route signals while its three-candle order is pending; after a no-fill expiry, allow the next eligible signal. A fill starts cooldown through its simulated exit.
+6. For Conditional, consume only the confirmation opportunity when confirmation fails; a successful fill starts cooldown through its simulated exit.
+7. Report suppressed-by-cooldown candidates separately from rejected, no-fill, filled, ambiguous and unresolved candidates.
+
+The earlier 41-candidate comparison and its numerical results remain preliminary only. They must not be used to select an execution model. Final comparison acceptance requires complete raw-signal regeneration and successful Market baseline reconciliation.
