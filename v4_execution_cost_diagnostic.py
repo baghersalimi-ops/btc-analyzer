@@ -8,6 +8,16 @@ def read_csv(path):
     with Path(path).open(newline="", encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
 
+def write_csv(path, rows):
+    """Write heterogeneous diagnostic rows using the union of their keys."""
+    if not rows:
+        raise ValueError("cannot write CSV without rows")
+    fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+    with Path(path).open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="raise")
+        w.writeheader()
+        w.writerows(rows)
+
 def evaluate(row, candle_open, slip_bps, fee_bps):
     slip, fee = slip_bps / 10000.0, fee_bps / 10000.0
     planned, stop, tp1 = (float(row[k]) for k in ("planned_entry", "planned_stop", "planned_tp1"))
@@ -71,10 +81,6 @@ def main():
                         "mean_gross_rr": sum(x["gross_fill_rr_tp1"] for x in xs if x["gross_fill_rr_tp1"] is not None) / len(xs),
                         "mean_net_rr": sum(x["net_cost_adjusted_rr_tp1"] for x in xs if x["net_cost_adjusted_rr_tp1"] is not None) / len(xs)})
     prefix = Path(a.output_prefix)
-    def write_csv(path, rows):
-        with path.open("w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=list(rows[0]))
-            w.writeheader(); w.writerows(rows)
     write_csv(prefix.with_name(prefix.name + "_details.csv"), out)
     write_csv(prefix.with_name(prefix.name + "_summary.csv"), summary)
     rejected = [x for x in out if x["historical_outcome"].startswith("ENTRY_REJECTED")]
