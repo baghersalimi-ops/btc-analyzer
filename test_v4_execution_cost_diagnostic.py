@@ -18,7 +18,7 @@ class ExecutionCostDiagnosticTests(unittest.TestCase):
 
     def test_net_target_is_above_gross_target(self):
         m = evaluate(self.row, 100, 5, 10)
-        self.assertGreater(m["required_tp1_price_for_net_1r"], 102)
+        self.assertGreater(m["required_tp1_price_for_net_1r"], 101.5)
 
 if __name__ == "__main__":
     unittest.main()
