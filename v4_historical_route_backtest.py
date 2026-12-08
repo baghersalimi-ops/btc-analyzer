@@ -21,13 +21,13 @@ from v4_historical_route_engine import (
 )
 
 
-def analyze_at(decision_ts, frames, cache):
+def analyze_at(decision_ts, frames, cache, timestamp_arrays):
     results = {}
     for tf in ("5m", "15m", "1h"):
         frame = frames[tf]
         duration = TIMEFRAMES[tf]
         cutoff = decision_ts - duration
-        end = frame["timestamp"].searchsorted(cutoff, side="right")
+        end = timestamp_arrays[tf].searchsorted(cutoff, side="right")
         sample = frame.iloc[max(0, end - 500):end].copy()
         if len(sample) < 220:
             return None
@@ -121,12 +121,20 @@ def main():
             "empty_request_windows": int(fetch_audit[tf]["empty_request_windows"]),
             "request_count": int(fetch_audit[tf]["request_count"]),
         }
+    # Reuse contiguous NumPy timestamp arrays in the hot loop. This avoids
+    # constructing a pandas Series for every candle and repeated Series
+    # searchsorted calls while preserving the exact rolling 500-candle windows.
+    timestamp_arrays = {
+        tf: frame["timestamp"].to_numpy(dtype="int64", copy=False)
+        for tf, frame in frames.items()
+    }
+    base_timestamps = timestamp_arrays["5m"]
     entry_gap_skips = 0
-    for i, row in base.iterrows():
-        decision_ts = int(row["timestamp"]) + TIMEFRAMES["5m"]
+    for i, row in enumerate(base.itertuples(index=False)):
+        decision_ts = int(row.timestamp) + TIMEFRAMES["5m"]
         if decision_ts < start_ts or decision_ts > end_ts:
             continue
-        results = analyze_at(decision_ts, frames, cache)
+        results = analyze_at(decision_ts, frames, cache, timestamp_arrays)
         if results is None:
             continue
         candidates = generate_route_candidates(results, analyzer)
@@ -137,10 +145,10 @@ def main():
             if not ok:
                 rejected[route + ":" + reason] = rejected.get(route + ":" + reason, 0) + 1
                 continue
-            next_index = base["timestamp"].searchsorted(decision_ts, side="left")
+            next_index = int(base_timestamps.searchsorted(decision_ts, side="left"))
             if next_index >= len(base):
                 continue
-            if int(base.iloc[next_index]["timestamp"]) != decision_ts:
+            if int(base_timestamps[next_index]) != decision_ts:
                 entry_gap_skips += 1
                 continue
             entry_row = base.iloc[next_index].to_dict()
@@ -165,7 +173,7 @@ def main():
                 result["outcome_timestamp"]
                 if result["outcome_timestamp"] is not None else end_ts
             )
-        if i and i % 2000 == 0:
+        if i and i % 1000 == 0:
             print(f"PROGRESS {i}/{len(base)} trades={len(trades)}", flush=True)
 
     eval_base = base.loc[
