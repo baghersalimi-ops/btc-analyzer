@@ -3,3 +3,5 @@ Default assumptions: fee 10 bps/side, adverse slippage 5 bps/side, max holding 2
 
 Data source: Binance public Spot klines; independent of any user exchange account. No API key, wallet access, or order execution.
 # Re-run 180-day validation after correcting the unresolved-count test expectation
+
+# Trigger independent Market / Limit / Conditional execution-hypothesis comparison; preserve frozen assumptions.
