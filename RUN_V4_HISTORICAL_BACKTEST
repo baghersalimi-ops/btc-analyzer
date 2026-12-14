@@ -21,3 +21,6 @@ rerun-compat-test-syntax-2026-12-08
 
 # Trigger after ambiguous-fill unresolved accounting correction
 rerun-unresolved-accounting-fix-12d79bb
+
+# Re-run after replacing corrupted execution-hypotheses ZIP with verified rebuild
+rerun-clean-zip-ffed78e
